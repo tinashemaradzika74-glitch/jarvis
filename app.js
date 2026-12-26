@@ -73,7 +73,14 @@ if (!accessCode) {
 
 let conversation = [];
 const MAX_HISTORY = 30;
+// ============================================
+// PERMANENT CONVERSATION MEMORY
+// ============================================
 
+let currentConversationId =
+  localStorage.getItem('jarvis-current-conversation') || null;
+
+let savedConversations = [];
 function remember(role, content) {
   conversation.push({ role, content });
 
