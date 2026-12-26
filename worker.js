@@ -190,6 +190,42 @@ export default {
       return reply({ error: 'No user message received.' }, 400);
     }
 
+    // ========================================
+    // RETRIEVE LONG-TERM MEMORY
+    // ========================================
+
+    let memoryContext = '';
+
+    try {
+      const memories = await env.DB.prepare(
+        `SELECT content, category
+         FROM memories
+         ORDER BY updated_at DESC
+         LIMIT 30`
+      ).all();
+
+      const previousMessages = await env.DB.prepare(
+        `SELECT messages.role, messages.content,
+                conversations.title
+         FROM messages
+         JOIN conversations
+           ON conversations.id = messages.conversation_id
+         WHERE conversations.id != ?
+         ORDER BY messages.created_at DESC
+         LIMIT 30`
+      ).bind(body.conversationId || '').all();
+
+      memoryContext = [
+        'SAVED LONG-TERM MEMORIES:',
+        JSON.stringify(memories.results || []),
+        '',
+        'PREVIOUS CONVERSATION HISTORY:',
+        JSON.stringify((previousMessages.results || []).reverse())
+      ].join('\n');
+
+    } catch (error) {
+      console.error('Memory retrieval error:', error);
+    }
     const system =
   'You are JARVIS, a personal AI assistant. Be calm, intelligent, polite, confident and slightly witty. ' +
   'Be concise unless detail is needed. Use plain text. ' +
@@ -244,42 +280,6 @@ export default {
       if (!answer) {
         return reply({ error: 'Groq sent an empty reply.' }, 502);
       }
-    // ========================================
-    // RETRIEVE LONG-TERM MEMORY
-    // ========================================
-
-    let memoryContext = '';
-
-    try {
-      const memories = await env.DB.prepare(
-        `SELECT content, category
-         FROM memories
-         ORDER BY updated_at DESC
-         LIMIT 30`
-      ).all();
-
-      const previousMessages = await env.DB.prepare(
-        `SELECT messages.role, messages.content,
-                conversations.title
-         FROM messages
-         JOIN conversations
-           ON conversations.id = messages.conversation_id
-         WHERE conversations.id != ?
-         ORDER BY messages.created_at DESC
-         LIMIT 30`
-      ).bind(body.conversationId || '').all();
-
-      memoryContext = [
-        'SAVED LONG-TERM MEMORIES:',
-        JSON.stringify(memories.results || []),
-        '',
-        'PREVIOUS CONVERSATION HISTORY:',
-        JSON.stringify((previousMessages.results || []).reverse())
-      ].join('\n');
-
-    } catch (error) {
-      console.error('Memory retrieval error:', error);
-    }
       // ========================================
       // SAVE USER MESSAGE AND JARVIS REPLY
       // ========================================
