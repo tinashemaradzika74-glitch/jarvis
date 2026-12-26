@@ -44,6 +44,7 @@ const sir = () => settings.useSir ? ', Sir' : '';
 function greet() {
   addMessage('jarvis', `Good to see you${sir()}. JARVIS V2 is online.`);
 }
+
 async function speak(text) {
   try {
     const response = await fetch(API_URL, {
@@ -59,7 +60,8 @@ async function speak(text) {
     });
 
     if (!response.ok) {
-      throw new Error('Speech service error');
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error || 'Speech service error');
     }
 
     const audioBlob = await response.blob();
@@ -76,14 +78,17 @@ async function speak(text) {
     audio.onerror = () => {
       URL.revokeObjectURL(audioUrl);
       setState('idle');
-      addMessa
+      addMessage('jarvis', 'Audio playback error. Please try again.');
+    };
 
     await audio.play();
 
   } catch (error) {
     setState('idle');
-    addMessage('jarvis', 'Voice playback failed. Please try again.');
+    addMessage('jarvis', 'Audio error: ' + error.message);
   }
+}
+
 }
 async function getReply(text) {
   if (!accessCode) {
