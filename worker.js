@@ -1,4 +1,5 @@
 
+
 export default {
   async fetch(request, env) {
     const allowed = (env.ALLOWED_ORIGIN || '').trim().replace(/\/+$/, '');
@@ -23,7 +24,10 @@ export default {
         groqKey: Boolean(env.GROQ_API_KEY),
         accessCode: Boolean(env.ACCESS_CODE),
         origin: Boolean(allowed),
-        elevenLabs: Boolean(env.ELEVENLABS_API_KEY && env.ELEVENLABS_VOICE_ID)
+        database: Boolean(env.DB),
+        elevenLabs: Boolean(
+          env.ELEVENLABS_API_KEY && env.ELEVENLABS_VOICE_ID
+        )
       });
     }
 
@@ -43,6 +47,10 @@ export default {
       return reply({ error: 'Wrong access code.' }, 401);
     }
 
+    if (!env.DB) {
+      return reply({ error: 'D1 database is not connected.' }, 500);
+    }
+
     let body;
 
     try {
@@ -51,7 +59,57 @@ export default {
       return reply({ error: 'Invalid request.' }, 400);
     }
 
-    // ElevenLabs speech generation
+    // ==========================================
+    // LOAD CONVERSATION LIST
+    // ==========================================
+
+    if (body.action === 'list_conversations') {
+      try {
+        const result = await env.DB.prepare(
+          `SELECT id, title, created_at, updated_at
+           FROM conversations
+           ORDER BY updated_at DESC
+           LIMIT 100`
+        ).all();
+
+        return reply({ conversations: result.results || [] });
+      } catch {
+        return reply({ error: 'Could not load conversations.' }, 500);
+      }
+    }
+
+    // ==========================================
+    // LOAD ONE CONVERSATION
+    // ==========================================
+
+    if (body.action === 'get_conversation') {
+      const id = typeof body.conversationId === 'string'
+        ? body.conversationId
+        : '';
+
+      if (!id || id.length > 100) {
+        return reply({ error: 'Invalid conversation ID.' }, 400);
+      }
+
+      try {
+        const result = await env.DB.prepare(
+          `SELECT id, role, content, created_at
+           FROM messages
+           WHERE conversation_id = ?
+           ORDER BY created_at ASC
+           LIMIT 500`
+        ).bind(id).all();
+
+        return reply({ messages: result.results || [] });
+      } catch {
+        return reply({ error: 'Could not load that conversation.' }, 500);
+      }
+    }
+
+    // ==========================================
+    // ELEVENLABS SPEECH GENERATION
+    // ==========================================
+
     if (body.action === 'speak') {
       if (!env.ELEVENLABS_API_KEY || !env.ELEVENLABS_VOICE_ID) {
         return reply({ error: 'ElevenLabs settings are missing.' }, 500);
@@ -82,11 +140,11 @@ export default {
         );
 
         if (!audioResponse.ok) {
-  return reply({
-    error: 'ElevenLabs request failed.',
-    status: audioResponse.status
-  }, 502);
-}
+          return reply({
+            error: 'ElevenLabs request failed.',
+            status: audioResponse.status
+          }, 502);
+        }
 
         return new Response(await audioResponse.arrayBuffer(), {
           headers: {
@@ -100,7 +158,10 @@ export default {
       }
     }
 
-    // Groq chat
+    // ==========================================
+    // GROQ CHAT
+    // ==========================================
+
     if (!env.GROQ_API_KEY) {
       return reply({ error: 'Groq key is missing.' }, 500);
     }
@@ -119,6 +180,14 @@ export default {
 
     if (!messages.length) {
       return reply({ error: 'No message received.' }, 400);
+    }
+
+    const lastUserMessage = [...messages]
+      .reverse()
+      .find(m => m.role === 'user');
+
+    if (!lastUserMessage) {
+      return reply({ error: 'No user message received.' }, 400);
     }
 
     const system =
@@ -169,9 +238,61 @@ export default {
       const data = await res.json();
       const answer = data.choices?.[0]?.message?.content;
 
-      return answer
-        ? reply({ reply: answer })
-        : reply({ error: 'Groq sent an empty reply.' }, 502);
+      if (!answer) {
+        return reply({ error: 'Groq sent an empty reply.' }, 502);
+      }
+
+      // ========================================
+      // SAVE USER MESSAGE AND JARVIS REPLY
+      // ========================================
+
+      const conversationId =
+        typeof body.conversationId === 'string' &&
+        body.conversationId.length <= 100 &&
+        body.conversationId
+          ? body.conversationId
+          : crypto.randomUUID();
+
+      const title = lastUserMessage.content.slice(0, 70) || 'New conversation';
+
+      try {
+        await env.DB.batch([
+          env.DB.prepare(
+            `INSERT INTO conversations (id, title)
+             VALUES (?, ?)
+             ON CONFLICT(id) DO UPDATE SET
+             updated_at = CURRENT_TIMESTAMP`
+          ).bind(conversationId, title),
+
+          env.DB.prepare(
+            `INSERT INTO messages (id, conversation_id, role, content)
+             VALUES (?, ?, 'user', ?)`
+          ).bind(
+            crypto.randomUUID(),
+            conversationId,
+            lastUserMessage.content
+          ),
+
+          env.DB.prepare(
+            `INSERT INTO messages (id, conversation_id, role, content)
+             VALUES (?, ?, 'assistant', ?)`
+          ).bind(
+            crypto.randomUUID(),
+            conversationId,
+            answer
+          )
+        ]);
+      } catch (error) {
+        console.error('D1 save error:', error);
+        return reply({
+          error: 'JARVIS replied, but could not save the conversation.'
+        }, 500);
+      }
+
+      return reply({
+        reply: answer,
+        conversationId
+      });
 
     } catch {
       return reply({ error: 'Could not reach Groq.' }, 502);
