@@ -291,9 +291,10 @@ async function getReply(text) {
       'Authorization': 'Bearer ' + accessCode
     },
     body: JSON.stringify({
-      messages: conversation,
-      useSir: settings.useSir
-    })
+  messages: conversation,
+  useSir: settings.useSir,
+  conversationId: currentConversationId
+})
   });
 
   if (!response.ok) {
@@ -319,7 +320,15 @@ async function getReply(text) {
     throw new Error('JARVIS returned an empty response.');
   }
 
-  return reply;
+  if (data.conversationId) {
+  currentConversationId = data.conversationId;
+  localStorage.setItem(
+    'jarvis-current-conversation',
+    currentConversationId
+  );
+}
+
+return reply;
 }
 function speak(text) {
   if (!settings.voiceEnabled) return;
