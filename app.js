@@ -604,7 +604,7 @@ function initialiseJarvis() {
   setState('idle');
 
   checkConnection();
-
+loadSavedConversations();
   const chat = $('chat');
 
   if (chat && chat.children.length === 0) {
