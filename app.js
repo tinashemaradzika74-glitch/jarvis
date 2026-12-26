@@ -438,9 +438,15 @@ function startListening() {
   };
 
   recognition.onend = () => {
-    listening = false;
-    setState('idle');
-  };
+  listening = false;
+  setState('idle');
+
+  const input = $('input');
+
+  if (input && input.value.trim()) {
+    sendMessage();
+  }
+};
 
   try {
     recognition.start();
