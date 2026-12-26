@@ -511,7 +511,12 @@ function setupSettings() {
       if (chat) chat.innerHTML = '';
 
       conversation = [];
-      stopSpeaking();
+
+// Start a fresh conversation
+currentConversationId = null;
+localStorage.removeItem('jarvis-current-conversation');
+
+stopSpeaking();
 
       addMessage(
         'jarvis',
