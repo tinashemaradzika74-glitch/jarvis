@@ -635,10 +635,14 @@ async function startClapDetection() {
 
       if (peak > 0.55 && now - lastClapTime > 180) {
         if (lastClapTime && now - lastClapTime < 900) {
-          stopClapDetection();
-          startListening();
-          return;
-        }
+  stopClapDetection();
+
+  setTimeout(() => {
+    startListening();
+  }, 500);
+
+  return;
+}
 
         lastClapTime = now;
       }
