@@ -44,7 +44,48 @@ const sir = () => settings.useSir ? ', Sir' : '';
 function greet() {
   addMessage('jarvis', `Good to see you${sir()}. JARVIS V2 is online.`);
 }
+async function speak(text) {
+  try {
+    const response = await fetch(API_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + accessCode
+      },
+      body: JSON.stringify({
+        action: 'speak',
+        text: text
+      })
+    });
 
+    if (!response.ok) {
+      throw new Error('Speech service error');
+    }
+
+    const audioBlob = await response.blob();
+    const audioUrl = URL.createObjectURL(audioBlob);
+    const audio = new Audio(audioUrl);
+
+    setState('speaking');
+
+    audio.onended = () => {
+      URL.revokeObjectURL(audioUrl);
+      setState('idle');
+    };
+
+    audio.onerror = () => {
+      URL.revokeObjectURL(audioUrl);
+      setState('idle');
+      addMessage('jarvis', 'I could not play the audio.');
+    };
+
+    await audio.play();
+
+  } catch (error) {
+    setState('idle');
+    addMessage('jarvis', 'Voice playback failed. Please try again.');
+  }
+}
 async function getReply(text) {
   if (!accessCode) {
     accessCode = prompt('Enter your private JARVIS access code:');
