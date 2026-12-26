@@ -619,6 +619,7 @@ stopSpeaking();
 // CONNECT THE EXISTING HTML
 // ============================================
 
+
 function setupControls() {
   const composer = $('composer');
   const mic = $('mic');
@@ -642,6 +643,51 @@ function setupControls() {
         sendMessage();
       }
     });
+  }
+
+  // Create conversation history button
+  const historyButton = document.createElement('button');
+  historyButton.id = 'historyButton';
+  historyButton.textContent = 'History';
+  historyButton.type = 'button';
+
+  historyButton.style.cssText =
+    'padding:8px 14px; margin:8px; border-radius:8px; cursor:pointer;';
+
+  historyButton.addEventListener('click', async () => {
+    await loadSavedConversations();
+
+    if (!savedConversations.length) {
+      alert('No saved conversations found.');
+      return;
+    }
+
+    const choices = savedConversations.map((item, index) =>
+      `${index + 1}. ${item.title}`
+    ).join('\n');
+
+    const selected = prompt(
+      'JARVIS conversation history:\n\n' +
+      choices +
+      '\n\nEnter a conversation number:'
+    );
+
+    const index = Number(selected) - 1;
+
+    if (
+      selected &&
+      Number.isInteger(index) &&
+      index >= 0 &&
+      index < savedConversations.length
+    ) {
+      await openSavedConversation(savedConversations[index].id);
+    }
+  });
+
+  const header = document.querySelector('header');
+
+  if (header) {
+    header.appendChild(historyButton);
   }
 }
 
