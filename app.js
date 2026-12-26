@@ -314,98 +314,21 @@ async function getReply(text) {
 
   return reply;
 }
-
-// ============================================
-// ELEVENLABS VOICE
-// ============================================
-
-let currentAudio = null;
-let currentAudioUrl = null;
-
-async function speak(text) {
+function speak(text) {
   if (!settings.voiceEnabled) return;
 
-  if (!accessCode) {
-    addMessage('jarvis', 'Please enter your access code.');
-    return;
-  }
+  speechSynthesis.cancel();
 
-  try {
-    stopSpeaking();
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = 'en-GB';
+  utterance.rate = 0.9;
+  utterance.pitch = 0.85;
 
-    setState('speaking');
+  utterance.onstart = () => setState('speaking');
+  utterance.onend = () => setState('idle');
+  utterance.onerror = () => setState('idle');
 
-    const response = await fetch(API_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + accessCode
-      },
-      body: JSON.stringify({
-        action: 'speak',
-        text: text
-      })
-    });
-
-    if (!response.ok) {
-      let message = 'Voice service error: ' + response.status;
-
-      try {
-        const data = await response.json();
-        if (data.error) message = data.error;
-      } catch (error) {}
-
-      throw new Error(message);
-    }
-
-    const blob = await response.blob();
-
-    if (!blob.size) {
-      throw new Error('No audio was returned.');
-    }
-
-    currentAudioUrl = URL.createObjectURL(blob);
-    currentAudio = new Audio(currentAudioUrl);
-
-    currentAudio.onended = () => {
-      stopSpeaking();
-    };
-
-    currentAudio.onerror = () => {
-      stopSpeaking();
-      addMessage('jarvis', 'The audio could not be played.');
-    };
-
-    await currentAudio.play();
-
-  } catch (error) {
-    setState('idle');
-    console.error('Voice error:', error);
-
-    if (error.name === 'NotAllowedError') {
-      addMessage(
-        'jarvis',
-        'Safari blocked automatic playback. Tap Play response instead.'
-      );
-    } else {
-      addMessage('jarvis', 'Voice error: ' + error.message);
-    }
-  }
-}
-
-function stopSpeaking() {
-  if (currentAudio) {
-    currentAudio.pause();
-    currentAudio.currentTime = 0;
-    currentAudio = null;
-  }
-
-  if (currentAudioUrl) {
-    URL.revokeObjectURL(currentAudioUrl);
-    currentAudioUrl = null;
-  }
-
-  setState('idle');
+  speechSynthesis.speak(utterance);
 }
 
 // ============================================
