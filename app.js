@@ -1,13 +1,15 @@
 
 
+
 'use strict';
 
-// ==========================================
-// JARVIS V3 — FRONTEND
-// Groq AI + ElevenLabs + Voice + Weather
-// ==========================================
+// ============================================
+// JARVIS V3.1
+// Groq AI + ElevenLabs + Microphone + Weather
+// Designed for your existing index.html
+// ============================================
 
-const VERSION = '3.0';
+const VERSION = '3.1';
 const API_URL = 'https://jarvis-api.tinamaradzika.workers.dev';
 
 const $ = id => document.getElementById(id);
@@ -19,9 +21,9 @@ const stateLabels = {
   speaking: 'Speaking'
 };
 
-// ==========================================
+// ============================================
 // SETTINGS
-// ==========================================
+// ============================================
 
 let settings = {
   useSir: true,
@@ -30,31 +32,32 @@ let settings = {
 };
 
 try {
-  const saved = JSON.parse(localStorage.getItem('jarvis-settings') || '{}');
+  const saved = JSON.parse(
+    localStorage.getItem('jarvis-settings') || '{}'
+  );
   settings = { ...settings, ...saved };
 } catch (error) {
-  console.warn('Could not load settings:', error);
+  console.warn('Settings could not be loaded.', error);
 }
 
 function saveSettings() {
-  try {
-    localStorage.setItem('jarvis-settings', JSON.stringify(settings));
-  } catch (error) {
-    console.warn('Could not save settings:', error);
-  }
+  localStorage.setItem(
+    'jarvis-settings',
+    JSON.stringify(settings)
+  );
 }
 
-// ==========================================
+// ============================================
 // ACCESS CODE
-// ==========================================
+// ============================================
 
 let accessCode = localStorage.getItem('jarvis-access-code');
 
 if (!accessCode) {
-  accessCode = prompt('Enter your JARVIS access code:');
+  const entered = prompt('Enter your JARVIS access code:');
 
-  if (accessCode && accessCode.trim()) {
-    accessCode = accessCode.trim();
+  if (entered && entered.trim()) {
+    accessCode = entered.trim();
     localStorage.setItem('jarvis-access-code', accessCode);
   } else {
     accessCode = '';
@@ -64,12 +67,11 @@ if (!accessCode) {
 // Keep your access code private.
 // Never put it in this file or commit it to GitHub.
 
-// ==========================================
-// CHAT MEMORY
-// ==========================================
+// ============================================
+// CONVERSATION MEMORY
+// ============================================
 
 let conversation = [];
-
 const MAX_HISTORY = 30;
 
 function remember(role, content) {
@@ -80,25 +82,23 @@ function remember(role, content) {
   }
 }
 
-// ==========================================
+// ============================================
 // INTERFACE
-// ==========================================
+// ============================================
 
 function setState(state) {
-  document.body.dataset.state = state;
+  const core = $('core');
+  const label = $('stateText');
 
-  const label = $( 'stateText' );
-
-  if (label) {
-    label.textContent = stateLabels[state] || state;
-  }
+  if (core) core.dataset.state = state;
+  if (label) label.textContent = stateLabels[state] || state;
 }
 
 function addMessage(role, text) {
-  const container = $('messages');
+  const chat = $('chat');
 
-  if (!container) {
-    console.error('Could not find the messages element.');
+  if (!chat) {
+    console.error('JARVIS: Chat element not found.');
     return null;
   }
 
@@ -106,35 +106,66 @@ function addMessage(role, text) {
   message.className = 'message ' + role;
   message.textContent = text;
 
-  container.appendChild(message);
-  container.scrollTop = container.scrollHeight;
+  chat.appendChild(message);
+  chat.scrollTop = chat.scrollHeight;
 
   return message;
 }
 
-function addPlayButton(messageText, messageElement) {
+function addPlayButton(text, messageElement) {
   if (!messageElement) return;
 
   const button = document.createElement('button');
   button.type = 'button';
   button.textContent = '▶ Play response';
-  button.className = 'jarvis-play-button';
 
   button.addEventListener('click', () => {
-    speak(messageText, true);
+    speak(text, true);
   });
 
   messageElement.appendChild(document.createElement('br'));
   messageElement.appendChild(button);
 }
 
-// ==========================================
+// ============================================
+// CONNECTION STATUS
+// ============================================
+
+async function checkConnection() {
+  const connection = $('connection');
+
+  if (connection) {
+    connection.textContent = 'Connecting...';
+  }
+
+  try {
+    const response = await fetch(API_URL);
+
+    if (!response.ok) {
+      throw new Error('Server unavailable');
+    }
+
+    const data = await response.json();
+
+    if (data.ok) {
+      if (connection) connection.textContent = 'AI connected';
+      console.log('JARVIS backend connected.');
+    } else {
+      throw new Error('Health check failed');
+    }
+  } catch (error) {
+    if (connection) connection.textContent = 'AI connection error';
+    console.error('Connection error:', error);
+  }
+}
+
+// ============================================
 // WEATHER
-// ==========================================
+// ============================================
 
 async function getWeather() {
   if (!navigator.geolocation) {
-    return 'Location services are not available in this browser.';
+    return 'Location services are not supported.';
   }
 
   return new Promise(resolve => {
@@ -154,13 +185,13 @@ async function getWeather() {
           const response = await fetch(url);
 
           if (!response.ok) {
-            throw new Error('Weather service unavailable.');
+            throw new Error('Weather unavailable');
           }
 
           const data = await response.json();
-          const current = data.current;
+          const weather = data.current;
 
-          const descriptions = {
+          const conditions = {
             0: 'clear skies',
             1: 'mainly clear',
             2: 'partly cloudy',
@@ -184,62 +215,47 @@ async function getWeather() {
             99: 'severe thunderstorms'
           };
 
-          const condition =
-            descriptions[current.weather_code] || 'unknown conditions';
-
           resolve(
-            'Current weather: ' +
-            current.temperature_2m + '°C, ' +
-            condition + '. ' +
-            'Feels like ' + current.apparent_temperature + '°C. ' +
-            'Humidity: ' + current.relative_humidity_2m + '%. ' +
-            'Wind speed: ' + current.wind_speed_10m + ' km/h.'
+            'The current weather is ' +
+            weather.temperature_2m + '°C with ' +
+            (conditions[weather.weather_code] || 'unknown conditions') +
+            '. It feels like ' + weather.apparent_temperature +
+            '°C. Humidity is ' +
+            weather.relative_humidity_2m +
+            '%. Wind speed is ' +
+            weather.wind_speed_10m + ' km/h.'
           );
 
         } catch (error) {
-          resolve('Sorry, I could not retrieve the weather right now.');
+          resolve('I could not retrieve the weather right now.');
         }
       },
-
       () => {
-        resolve('I need location permission to check your local weather.');
+        resolve('Please allow location access so I can check the weather.');
       },
-
-      { enableHighAccuracy: false, timeout: 10000 }
+      { timeout: 10000 }
     );
   });
 }
 
-// ==========================================
+// ============================================
 // LOCAL COMMANDS
-// ==========================================
-
-function isWeatherQuestion(text) {
-  return /\b(weather|temperature|forecast|raining|rain|snowing)\b/i.test(text);
-}
-
-function isTimeQuestion(text) {
-  return /\b(what time|current time|time is it)\b/i.test(text);
-}
-
-function isDateQuestion(text) {
-  return /\b(what date|today's date|what day|what is the date)\b/i.test(text);
-}
+// ============================================
 
 async function handleLocalCommand(text) {
-  if (isWeatherQuestion(text)) {
+  if (/\b(weather|temperature|forecast|raining|snowing)\b/i.test(text)) {
     return await getWeather();
   }
 
-  if (isTimeQuestion(text)) {
-    return 'The current local time is ' +
+  if (/\b(what time|current time|time is it)\b/i.test(text)) {
+    return 'The current time is ' +
       new Date().toLocaleTimeString('en-GB', {
         hour: '2-digit',
         minute: '2-digit'
       }) + '.';
   }
 
-  if (isDateQuestion(text)) {
+  if (/\b(what date|today's date|what day is it)\b/i.test(text)) {
     return 'Today is ' +
       new Date().toLocaleDateString('en-GB', {
         weekday: 'long',
@@ -252,122 +268,21 @@ async function handleLocalCommand(text) {
   return null;
 }
 
-// ==========================================
-// ELEVENLABS VOICE
-// ==========================================
-
-let currentAudio = null;
-let currentAudioUrl = null;
-
-async function speak(text, manual = false) {
-  if (!settings.voiceEnabled) return;
-
-  if (!accessCode) {
-    addMessage('jarvis', 'Please enter your access code before using voice.');
-    return;
-  }
-
-  try {
-    if (currentAudio) {
-      currentAudio.pause();
-      currentAudio = null;
-    }
-
-    if (currentAudioUrl) {
-      URL.revokeObjectURL(currentAudioUrl);
-      currentAudioUrl = null;
-    }
-
-    setState('speaking');
-
-    const response = await fetch(API_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + accessCode
-      },
-      body: JSON.stringify({
-        action: 'speak',
-        text: text
-      })
-    });
-
-    if (!response.ok) {
-      let details = 'Speech service error (' + response.status + ').';
-
-      try {
-        const data = await response.json();
-        if (data.error) details = data.error;
-      } catch (error) {}
-
-      throw new Error(details);
-    }
-
-    const audioBlob = await response.blob();
-
-    if (!audioBlob.size) {
-      throw new Error('The voice service returned empty audio.');
-    }
-
-    currentAudioUrl = URL.createObjectURL(audioBlob);
-    currentAudio = new Audio(currentAudioUrl);
-    currentAudio.preload = 'auto';
-
-    currentAudio.onended = () => {
-      setState('idle');
-
-      if (currentAudioUrl) {
-        URL.revokeObjectURL(currentAudioUrl);
-        currentAudioUrl = null;
-      }
-
-      currentAudio = null;
-    };
-
-    currentAudio.onerror = () => {
-      setState('idle');
-      addMessage('jarvis', 'The audio could not be played.');
-    };
-
-    await currentAudio.play();
-
-  } catch (error) {
-    setState('idle');
-
-    console.error('JARVIS voice error:', error);
-
-    if (
-      error.name === 'NotAllowedError' ||
-      /not allowed|user gesture/i.test(error.message)
-    ) {
-      addMessage(
-        'jarvis',
-        'Safari blocked automatic playback. Tap the Play response button below.'
-      );
-      return;
-    }
-
-    addMessage('jarvis', 'Voice error: ' + error.message);
-  }
-}
-
-// ==========================================
-// GROQ AI CONNECTION
-// ==========================================
+// ============================================
+// GROQ AI
+// ============================================
 
 async function getReply(text) {
   if (!accessCode) {
-    throw new Error('Missing access code. Refresh the page and enter it.');
+    throw new Error('Access code missing. Refresh the page.');
   }
 
   const response = await fetch(API_URL, {
     method: 'POST',
-
     headers: {
       'Content-Type': 'application/json',
       'Authorization': 'Bearer ' + accessCode
     },
-
     body: JSON.stringify({
       messages: conversation,
       useSir: settings.useSir
@@ -375,14 +290,14 @@ async function getReply(text) {
   });
 
   if (!response.ok) {
-    let message = 'Server error (' + response.status + ').';
+    let errorMessage = 'Server error ' + response.status;
 
     try {
       const data = await response.json();
-      if (data.error) message = data.error;
+      if (data.error) errorMessage = data.error;
     } catch (error) {}
 
-    throw new Error(message);
+    throw new Error(errorMessage);
   }
 
   const data = await response.json();
@@ -400,9 +315,102 @@ async function getReply(text) {
   return reply;
 }
 
-// ==========================================
-// MAIN CHAT
-// ==========================================
+// ============================================
+// ELEVENLABS VOICE
+// ============================================
+
+let currentAudio = null;
+let currentAudioUrl = null;
+
+async function speak(text) {
+  if (!settings.voiceEnabled) return;
+
+  if (!accessCode) {
+    addMessage('jarvis', 'Please enter your access code.');
+    return;
+  }
+
+  try {
+    stopSpeaking();
+
+    setState('speaking');
+
+    const response = await fetch(API_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + accessCode
+      },
+      body: JSON.stringify({
+        action: 'speak',
+        text: text
+      })
+    });
+
+    if (!response.ok) {
+      let message = 'Voice service error: ' + response.status;
+
+      try {
+        const data = await response.json();
+        if (data.error) message = data.error;
+      } catch (error) {}
+
+      throw new Error(message);
+    }
+
+    const blob = await response.blob();
+
+    if (!blob.size) {
+      throw new Error('No audio was returned.');
+    }
+
+    currentAudioUrl = URL.createObjectURL(blob);
+    currentAudio = new Audio(currentAudioUrl);
+
+    currentAudio.onended = () => {
+      stopSpeaking();
+    };
+
+    currentAudio.onerror = () => {
+      stopSpeaking();
+      addMessage('jarvis', 'The audio could not be played.');
+    };
+
+    await currentAudio.play();
+
+  } catch (error) {
+    setState('idle');
+    console.error('Voice error:', error);
+
+    if (error.name === 'NotAllowedError') {
+      addMessage(
+        'jarvis',
+        'Safari blocked automatic playback. Tap Play response instead.'
+      );
+    } else {
+      addMessage('jarvis', 'Voice error: ' + error.message);
+    }
+  }
+}
+
+function stopSpeaking() {
+  if (currentAudio) {
+    currentAudio.pause();
+    currentAudio.currentTime = 0;
+    currentAudio = null;
+  }
+
+  if (currentAudioUrl) {
+    URL.revokeObjectURL(currentAudioUrl);
+    currentAudioUrl = null;
+  }
+
+  setState('idle');
+}
+
+// ============================================
+// SEND MESSAGE
+// ============================================
 
 let busy = false;
 
@@ -416,77 +424,61 @@ async function sendMessage() {
   if (!text) return;
 
   input.value = '';
-  addMessage('user', text);
 
+  addMessage('user', text);
   remember('user', text);
 
   busy = true;
   setState('thinking');
 
   try {
-    // Handle local commands first.
     const localReply = await handleLocalCommand(text);
 
-    let reply;
-
-    if (localReply !== null) {
-      reply = localReply;
-    } else {
-      reply = await getReply(text);
-    }
+    const reply = localReply !== null
+      ? localReply
+      : await getReply(text);
 
     remember('assistant', reply);
 
     const messageElement = addMessage('jarvis', reply);
 
-    setState('idle');
-
     if (settings.autoSpeak && settings.voiceEnabled) {
-      // Keep a play button available for browsers that block autoplay.
-      if (messageElement) {
-        addPlayButton(reply, messageElement);
-      }
-
-      speak(reply);
+      addPlayButton(reply, messageElement);
+      await speak(reply);
+    } else {
+      setState('idle');
     }
 
   } catch (error) {
-    console.error('JARVIS chat error:', error);
+    console.error('JARVIS error:', error);
 
-    addMessage(
-      'jarvis',
-      'I encountered an error: ' + error.message
-    );
-
+    addMessage('jarvis', 'I encountered an error: ' + error.message);
     setState('idle');
 
   } finally {
     busy = false;
-
-    if (input) input.focus();
+    input.focus();
   }
 }
 
-// ==========================================
-// MICROPHONE INPUT
-// ==========================================
+// ============================================
+// MICROPHONE
+// ============================================
 
 let recognition = null;
 let listening = false;
 
 function startListening() {
   const SpeechRecognition =
-    window.SpeechRecognition || window.webkitSpeechRecognition;
+    window.SpeechRecognition ||
+    window.webkitSpeechRecognition;
 
   if (!SpeechRecognition) {
-    addMessage(
-      'jarvis',
-      'Voice recognition is not supported in this browser.'
-    );
+    addMessage('jarvis', 'Voice recognition is not supported.');
     return;
   }
 
-  if (listening && recognition) {
+  if (listening) {
     recognition.stop();
     return;
   }
@@ -496,7 +488,6 @@ function startListening() {
   recognition.lang = 'en-GB';
   recognition.continuous = false;
   recognition.interimResults = true;
-  recognition.maxAlternatives = 1;
 
   recognition.onstart = () => {
     listening = true;
@@ -504,21 +495,15 @@ function startListening() {
   };
 
   recognition.onresult = event => {
-    let finalText = '';
+    let result = '';
 
     for (let i = event.resultIndex; i < event.results.length; i++) {
-      if (event.results[i].isFinal) {
-        finalText += event.results[i][0].transcript;
-      }
+      result += event.results[i][0].transcript;
     }
 
-    if (finalText.trim()) {
-      const input = $('input');
+    const input = $('input');
 
-      if (input) {
-        input.value = finalText.trim();
-      }
-    }
+    if (input) input.value = result;
   };
 
   recognition.onerror = event => {
@@ -539,107 +524,81 @@ function startListening() {
   } catch (error) {
     listening = false;
     setState('idle');
-    addMessage('jarvis', 'Could not start the microphone.');
   }
 }
 
-// ==========================================
-// STOP SPEAKING
-// ==========================================
-
-function stopSpeaking() {
-  if (currentAudio) {
-    currentAudio.pause();
-    currentAudio.currentTime = 0;
-    currentAudio = null;
-  }
-
-  if (currentAudioUrl) {
-    URL.revokeObjectURL(currentAudioUrl);
-    currentAudioUrl = null;
-  }
-
-  setState('idle');
-}
-
-// ==========================================
-// SETTINGS CONTROLS
-// ==========================================
+// ============================================
+// SETTINGS WINDOW
+// ============================================
 
 function setupSettings() {
-  const sirToggle = $('sirToggle');
-  const voiceToggle = $('voiceToggle');
-  const autoSpeakToggle = $('autoSpeakToggle');
+  const dialog = $('settings');
+  const open = $('openSettings');
+  const close = $('closeSettings');
+  const sir = $('sirToggle');
+  const clear = $('clearChat');
 
-  if (sirToggle) {
-    sirToggle.checked = settings.useSir;
+  if (sir) {
+    sir.checked = settings.useSir;
 
-    sirToggle.addEventListener('change', () => {
-      settings.useSir = sirToggle.checked;
+    sir.addEventListener('change', () => {
+      settings.useSir = sir.checked;
       saveSettings();
     });
   }
 
-  if (voiceToggle) {
-    voiceToggle.checked = settings.voiceEnabled;
-
-    voiceToggle.addEventListener('change', () => {
-      settings.voiceEnabled = voiceToggle.checked;
-      saveSettings();
-
-      if (!settings.voiceEnabled) stopSpeaking();
+  if (open && dialog) {
+    open.addEventListener('click', () => {
+      dialog.showModal();
     });
   }
 
-  if (autoSpeakToggle) {
-    autoSpeakToggle.checked = settings.autoSpeak;
-
-    autoSpeakToggle.addEventListener('change', () => {
-      settings.autoSpeak = autoSpeakToggle.checked;
-      saveSettings();
+  if (close && dialog) {
+    close.addEventListener('click', () => {
+      dialog.close();
     });
   }
-}
 
-// ==========================================
-// BUTTONS AND KEYBOARD
-// ==========================================
+  if (clear) {
+    clear.addEventListener('click', () => {
+      const chat = $('chat');
 
-function setupControls() {
-  const sendButton = $('send');
-  const micButton = $('mic');
-  const input = $('input');
-  const stopButton = $('stopVoice');
-  const clearButton = $('clearChat');
-
-  if (sendButton) {
-    sendButton.addEventListener('click', sendMessage);
-  }
-
-  if (micButton) {
-    micButton.addEventListener('click', startListening);
-  }
-
-  if (stopButton) {
-    stopButton.addEventListener('click', stopSpeaking);
-  }
-
-  if (clearButton) {
-    clearButton.addEventListener('click', () => {
-      const messages = $('messages');
-
-      if (messages) messages.innerHTML = '';
+      if (chat) chat.innerHTML = '';
 
       conversation = [];
       stopSpeaking();
 
-      addMessage('jarvis', 'Conversation cleared. How may I assist you?');
+      addMessage(
+        'jarvis',
+        'Conversation cleared. How may I assist you?'
+      );
     });
+  }
+}
+
+// ============================================
+// CONNECT THE EXISTING HTML
+// ============================================
+
+function setupControls() {
+  const composer = $('composer');
+  const mic = $('mic');
+  const input = $('input');
+
+  if (composer) {
+    composer.addEventListener('submit', event => {
+      event.preventDefault();
+      sendMessage();
+    });
+  }
+
+  if (mic) {
+    mic.addEventListener('click', startListening);
   }
 
   if (input) {
     input.addEventListener('keydown', event => {
-      if (event.key === 'Enter' && !event.shiftKey) {
+      if (event.key === 'Enter') {
         event.preventDefault();
         sendMessage();
       }
@@ -647,27 +606,32 @@ function setupControls() {
   }
 }
 
-// ==========================================
+// ============================================
 // START JARVIS
-// ==========================================
+// ============================================
 
 function initialiseJarvis() {
+  console.log('JARVIS V' + VERSION + ' starting...');
+
   setupControls();
   setupSettings();
+
   setState('idle');
 
-  console.log('JARVIS V' + VERSION + ' initialised.');
+  checkConnection();
 
-  const messages = $('messages');
+  const chat = $('chat');
 
-  if (messages && messages.children.length === 0) {
+  if (chat && chat.children.length === 0) {
     addMessage(
       'jarvis',
       settings.useSir
-        ? 'Good day, Sir. JARVIS systems are online. How may I assist you?'
-        : 'Hello. JARVIS systems are online. How may I assist you?'
+        ? 'Good day, Sir. All systems initialising. How may I assist you?'
+        : 'Hello. All systems initialising. How may I assist you?'
     );
   }
+
+  console.log('JARVIS V' + VERSION + ' ready.');
 }
 
 if (document.readyState === 'loading') {
