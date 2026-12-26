@@ -88,7 +88,42 @@ function remember(role, content) {
     conversation = conversation.slice(-MAX_HISTORY);
   }
 }
+// ============================================
+// LOAD SAVED CONVERSATIONS
+// ============================================
 
+async function loadSavedConversations() {
+  if (!accessCode) return;
+
+  try {
+    const response = await fetch(API_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + accessCode
+      },
+      body: JSON.stringify({
+        action: 'list_conversations'
+      })
+    });
+
+    if (!response.ok) {
+      throw new Error('Could not load conversations.');
+    }
+
+    const data = await response.json();
+    savedConversations = data.conversations || [];
+
+    console.log(
+      'JARVIS loaded',
+      savedConversations.length,
+      'saved conversations.'
+    );
+
+  } catch (error) {
+    console.error('Memory error:', error);
+  }
+}
 // ============================================
 // INTERFACE
 // ============================================
