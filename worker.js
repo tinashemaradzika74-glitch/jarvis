@@ -82,8 +82,11 @@ export default {
         );
 
         if (!audioResponse.ok) {
-          return reply({ error: 'ElevenLabs error. Check your account and voice settings.' }, 502);
-        }
+  return reply({
+    error: 'ElevenLabs request failed.',
+    status: audioResponse.status
+  }, 502);
+}
 
         return new Response(await audioResponse.arrayBuffer(), {
           headers: {
