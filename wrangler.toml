@@ -7,5 +7,5 @@ compatibility_date = "2026-12-17"
 ALLOWED_ORIGIN = "https://tinashemaradzika74-glitch.github.io"
 [[d1_databases]]
 binding = "DB"
-database_name = "jarvis-memory"
+database_name = "jarvis"
 database_id = "3510a495-b85e-4f3c-9bf9-d96a03202741"
