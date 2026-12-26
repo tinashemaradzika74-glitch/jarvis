@@ -158,7 +158,7 @@ $('composer').addEventListener('submit', async event => {
   const reply = await getReply(text);
 
   addMessage('jarvis', reply);
-  setState('idle');
+  speak(reply);
   busy = false;
 });
 
