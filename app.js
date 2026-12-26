@@ -76,8 +76,7 @@ async function speak(text) {
     audio.onerror = () => {
       URL.revokeObjectURL(audioUrl);
       setState('idle');
-      addMessage('jarvis', 'I could not play the audio.');
-    };
+      addMessage('jarvis', 'Audio error: ' + error.message);
 
     await audio.play();
 
