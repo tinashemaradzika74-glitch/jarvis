@@ -122,7 +122,45 @@ $('composer').addEventListener('submit', async event => {
 });
 
 $('mic').addEventListener('click', () => {
-  addMessage('jarvis', `Voice input is coming in a later update${sir()}.`);
+  const SpeechRecognition =
+    window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  if (!SpeechRecognition) {
+    addMessage('jarvis', 'Voice recognition is not supported by this browser.');
+    return;
+  }
+
+  const recognition = new SpeechRecognition();
+
+  recognition.lang = 'en-GB';
+  recognition.continuous = false;
+  recognition.interimResults = false;
+
+  recognition.onstart = () => {
+    setState('listening');
+    $('stateText').textContent = 'Listening...';
+  };
+
+  recognition.onresult = event => {
+    const spokenText = event.results[0][0].transcript;
+    $('input').value = spokenText;
+  };
+
+  recognition.onerror = event => {
+    addMessage('jarvis', 'Microphone error: ' + event.error);
+    setState('idle');
+  };
+
+  recognition.onend = () => {
+    setState('idle');
+  };
+
+  try {
+    recognition.start();
+  } catch (error) {
+    addMessage('jarvis', 'Could not start the microphone. Try again.');
+    setState('idle');
+  }
 });
 
 $('openSettings').addEventListener('click', () => {
