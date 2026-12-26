@@ -125,6 +125,60 @@ async function loadSavedConversations() {
   }
 }
 // ============================================
+// OPEN SAVED CONVERSATION
+// ============================================
+
+async function openSavedConversation(id) {
+  if (!accessCode || !id) return;
+
+  try {
+    const response = await fetch(API_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + accessCode
+      },
+      body: JSON.stringify({
+        action: 'get_conversation',
+        conversationId: id
+      })
+    });
+
+    if (!response.ok) {
+      throw new Error('Could not open conversation.');
+    }
+
+    const data = await response.json();
+    const messages = data.messages || [];
+
+    conversation = [];
+    const chat = $('chat');
+
+    if (chat) chat.innerHTML = '';
+
+    currentConversationId = id;
+    localStorage.setItem('jarvis-current-conversation', id);
+
+    messages.forEach(message => {
+      conversation.push({
+        role: message.role,
+        content: message.content
+      });
+
+      addMessage(
+        message.role === 'user' ? 'user' : 'jarvis',
+        message.content
+      );
+    });
+
+    setState('idle');
+
+  } catch (error) {
+    console.error('Could not open saved conversation:', error);
+    addMessage('jarvis', 'I could not retrieve that conversation, Sir.');
+  }
+}
+// ============================================
 // INTERFACE
 // ============================================
 
