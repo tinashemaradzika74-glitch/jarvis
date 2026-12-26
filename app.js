@@ -562,3 +562,120 @@ if (document.readyState === 'loading') {
 } else {
   initialiseJarvis();
 }
+// ============================================
+// JARVIS DOUBLE-CLAP ACTIVATION
+// ============================================
+
+let clapStream = null;
+let clapAudioContext = null;
+let clapDetectorActive = false;
+let lastClapTime = 0;
+let clapAnimation = null;
+
+function stopClapDetection() {
+  clapDetectorActive = false;
+
+  if (clapAnimation) {
+    cancelAnimationFrame(clapAnimation);
+    clapAnimation = null;
+  }
+
+  if (clapStream) {
+    clapStream.getTracks().forEach(track => track.stop());
+    clapStream = null;
+  }
+
+  if (clapAudioContext) {
+    clapAudioContext.close();
+    clapAudioContext = null;
+  }
+}
+
+async function startClapDetection() {
+  try {
+    clapStream = await navigator.mediaDevices.getUserMedia({
+      audio: true
+    });
+
+    const AudioContext =
+      window.AudioContext || window.webkitAudioContext;
+
+    clapAudioContext = new AudioContext();
+
+    await clapAudioContext.resume();
+
+    const source =
+      clapAudioContext.createMediaStreamSource(clapStream);
+
+    const analyser = clapAudioContext.createAnalyser();
+    analyser.fftSize = 2048;
+
+    source.connect(analyser);
+
+    const data = new Uint8Array(analyser.fftSize);
+
+    clapDetectorActive = true;
+    lastClapTime = 0;
+
+    function detect() {
+      if (!clapDetectorActive) return;
+
+      analyser.getByteTimeDomainData(data);
+
+      let peak = 0;
+
+      for (let i = 0; i < data.length; i++) {
+        peak = Math.max(
+          peak,
+          Math.abs(data[i] - 128) / 128
+        );
+      }
+
+      const now = Date.now();
+
+      if (peak > 0.55 && now - lastClapTime > 180) {
+        if (lastClapTime && now - lastClapTime < 900) {
+          stopClapDetection();
+          startListening();
+          return;
+        }
+
+        lastClapTime = now;
+      }
+
+      clapAnimation = requestAnimationFrame(detect);
+    }
+
+    detect();
+
+  } catch (error) {
+    console.error('Clap detection error:', error);
+    addMessage('jarvis', 'I could not access the microphone.');
+    stopClapDetection();
+  }
+}
+
+// Add an activation button
+const clapButton = document.createElement('button');
+
+clapButton.type = 'button';
+clapButton.textContent = 'Enable Double Clap';
+
+const composer = document.getElementById('composer');
+
+if (composer) {
+  composer.insertBefore(clapButton, composer.firstChild);
+}
+
+clapButton.addEventListener('click', async () => {
+  if (clapDetectorActive) {
+    stopClapDetection();
+    clapButton.textContent = 'Enable Double Clap';
+  } else {
+    await startClapDetection();
+
+    if (clapDetectorActive) {
+      clapButton.textContent = 'Clap Detection On';
+    }
+  }
+});
