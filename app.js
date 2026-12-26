@@ -1,21 +1,36 @@
-const VERSION = '1.0';
-const $ = id => document.getElementById(id);
-const stateLabels = { idle: 'Standing by', listening: 'Listening', thinking: 'Thinking', speaking: 'Speaking' };
 
-// Settings are saved on this device only
+const VERSION = '2.0';
+const $ = id => document.getElementById(id);
+
+const API_URL = 'https://jarvis-api.tinamaradzika.workers.dev';
+
+const stateLabels = {
+  idle: 'Standing by',
+  listening: 'Listening',
+  thinking: 'Thinking',
+  speaking: 'Speaking'
+};
+
+// Settings saved on this device
 let settings = { useSir: true };
-try { Object.assign(settings, JSON.parse(localStorage.getItem('jarvis-settings'))); } catch (e) {}
+
+try {
+  Object.assign(settings, JSON.parse(localStorage.getItem('jarvis-settings')));
+} catch (e) {}
+
+let accessCode = localStorage.getItem('jarvis-access-code') || '';
+let conversation = [];
+let busy = false;
 
 function saveSettings() {
-  try { localStorage.setItem('jarvis-settings', JSON.stringify(settings)); } catch (e) {}
+  localStorage.setItem('jarvis-settings', JSON.stringify(settings));
 }
 
 function setState(state) {
   $('core').dataset.state = state;
-  $('stateText').textContent = stateLabels[state];
+  $('stateText').textContent = stateLabels[state] || 'Standing by';
 }
 
-// textContent (not innerHTML) stops messages running as code
 function addMessage(who, text) {
   const div = document.createElement('div');
   div.className = 'msg ' + who;
@@ -24,39 +39,111 @@ function addMessage(who, text) {
   $('chat').scrollTop = $('chat').scrollHeight;
 }
 
-const sir = () => (settings.useSir ? ', Sir' : '');
-const greet = () => addMessage('jarvis', `Good to see you${sir()}. My interface is online. My brain gets connected in stage V2.`);
+const sir = () => settings.useSir ? ', Sir' : '';
 
-// V2 will replace this function with a real call to Groq
-function getReply() {
-  return Promise.resolve(`Message received${sir()}. I can't answer properly yet because the AI isn't connected.`);
+function greet() {
+  addMessage('jarvis', `Good to see you${sir()}. JARVIS V2 is online.`);
 }
 
-let busy = false;
+async function getReply(text) {
+  if (!accessCode) {
+    accessCode = prompt('Enter your private JARVIS access code:');
+
+    if (!accessCode || !accessCode.trim()) {
+      accessCode = '';
+      return 'Access code required. Please try again.';
+    }
+
+    accessCode = accessCode.trim();
+    localStorage.setItem('jarvis-access-code', accessCode);
+  }
+
+  conversation.push({ role: 'user', content: text });
+
+  try {
+    const response = await fetch(API_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + accessCode
+      },
+      body: JSON.stringify({
+        messages: conversation.slice(-12),
+        useSir: settings.useSir
+      })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        localStorage.removeItem('jarvis-access-code');
+        accessCode = '';
+        conversation.pop();
+        return 'Access code rejected. Please check your code and try again.';
+      }
+
+      conversation.pop();
+      return data.error || 'I could not connect to my AI service.';
+    }
+
+    if (!data.reply) {
+      conversation.pop();
+      return 'The AI returned an empty response. Please try again.';
+    }
+
+    conversation.push({ role: 'assistant', content: data.reply });
+    return data.reply;
+
+  } catch (error) {
+    conversation.pop();
+    return 'Connection failed. Please check your internet connection and try again.';
+  }
+}
+
 $('composer').addEventListener('submit', async event => {
   event.preventDefault();
+
   const text = $('input').value.trim();
+
   if (!text || busy) return;
+
   busy = true;
   $('input').value = '';
+
   addMessage('user', text);
   setState('thinking');
+
   const reply = await getReply(text);
-  setTimeout(() => {
-    addMessage('jarvis', reply);
-    setState('idle');
-    busy = false;
-  }, 900);
+
+  addMessage('jarvis', reply);
+  setState('idle');
+  busy = false;
 });
 
-$('mic').addEventListener('click', () => addMessage('jarvis', `Voice input arrives in stage V3${sir()}.`));
+$('mic').addEventListener('click', () => {
+  addMessage('jarvis', `Voice input is coming in a later update${sir()}.`);
+});
 
 $('openSettings').addEventListener('click', () => {
   $('sirToggle').checked = settings.useSir;
   $('settings').showModal();
 });
-$('closeSettings').addEventListener('click', () => $('settings').close());
-$('sirToggle').addEventListener('change', e => { settings.useSir = e.target.checked; saveSettings(); });
-$('clearChat').addEventListener('click', () => { $('chat').textContent = ''; greet(); $('settings').close(); });
+
+$('closeSettings').addEventListener('click', () => {
+  $('settings').close();
+});
+
+$('sirToggle').addEventListener('change', event => {
+  settings.useSir = event.target.checked;
+  saveSettings();
+});
+
+$('clearChat').addEventListener('click', () => {
+  $('chat').textContent = '';
+  conversation = [];
+  greet();
+  $('settings').close();
+});
 
 greet();
