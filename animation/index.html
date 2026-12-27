@@ -96,45 +96,21 @@ function line(x1,y1,x2,y2,width=12){
   ctx.stroke();
 }
 
-function drawCharacter(){
-  const x=characterX;
-  const y=650;
-  const speed=movement==="run"?0.18:0.07;
-  const swing=playing?Math.sin(frame*speed):0;
-  const colour=document.getElementById("colour").value;
+const alex = new JarvisCharacter({
+  name: "Alex",
+  skin: "#bd805e",
+  hair: "#211c25",
+  shirt: "#2878d0",
+  trousers: "#202d40",
+  hairStyle: "spiky",
+  headShape: "oval",
+  bodyShape: "average"
+});
 
-  ctx.strokeStyle=colour;
-  ctx.fillStyle=colour;
-
-  // Head
-  ctx.beginPath();
-  ctx.arc(x,y-175,55,0,Math.PI*2);
-  ctx.fill();
-
-  // Body
-  line(x,y-120,x,y+35,15);
-
-  // Arms
-  line(x,y-90,
-       x+Math.sin(swing)*90,y-25+Math.cos(swing)*20,12);
-  line(x,y-90,
-       x-Math.sin(swing)*90,y-25-Math.cos(swing)*20,12);
-
-  // Legs
-  if(movement==="jump"){
-    line(x,y+35,x-65,y+105,14);
-    line(x,y+35,x+65,y+105,14);
-  }else{
-    line(x,y+35,x+Math.sin(swing)*75,y+145,14);
-    line(x,y+35,x-Math.sin(swing)*75,y+145,14);
-  }
-
-  // Eyes
-  ctx.fillStyle="white";
-  ctx.beginPath();
-  ctx.arc(x-19,y-185,7,0,Math.PI*2);
-  ctx.arc(x+19,y-185,7,0,Math.PI*2);
-  ctx.fill();
+function drawCharacter() {
+  alex.moveTo(characterX, 650);
+  alex.setPose(movement);
+  alex.draw(ctx, frame);
 }
 
 function drawScene(){
