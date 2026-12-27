@@ -237,6 +237,25 @@ function createScene(){
 
 drawScene();
 animate();
+function updateCharacter() {
+  alex.name = document.getElementById("character").value;
+
+  alex.appearance.skin = document.getElementById("skin").value;
+  alex.appearance.hair = document.getElementById("hair").value;
+  alex.appearance.shirt = document.getElementById("shirt").value;
+  alex.appearance.trousers = document.getElementById("trousers").value;
+
+  alex.appearance.hairStyle = document.getElementById("hairStyle").value;
+  alex.appearance.headShape = document.getElementById("headShape").value;
+  alex.appearance.bodyShape = document.getElementById("bodyShape").value;
+
+  alex.setExpression(document.getElementById("expression").value);
+
+  drawScene();
+
+  document.getElementById("message").textContent =
+    "Character updated successfully.";
+}
 </script>
 </body>
 </html>
