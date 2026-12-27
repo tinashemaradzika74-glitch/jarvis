@@ -327,7 +327,46 @@ async function getWeather() {
 // LOCAL COMMANDS
 // ============================================
 
+
 async function handleLocalCommand(text) {
+  // Gmail requests
+  if (/\b(check|read|show|look at|review)\b.*\b(email|emails|mail|inbox|messages)\b|\b(any new emails|new emails|check my gmail)\b/i.test(text)) {
+    try {
+      const response = await fetch(API_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + accessCode
+        },
+        body: JSON.stringify({
+          action: 'gmail_recent'
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        return 'I could not access Gmail: ' +
+          (data.error || 'Please reconnect Gmail.');
+      }
+
+      if (!data.emails || data.emails.length === 0) {
+        return 'Your inbox returned no recent messages.';
+      }
+
+      return 'I found these recent emails:\n\n' +
+        data.emails.map((email, index) =>
+          `${index + 1}. ${email.subject || 'No subject'}\n` +
+          `From: ${email.from || 'Unknown'}\n` +
+          `Date: ${email.date || 'Unknown'}`
+        ).join('\n\n') +
+        '\n\nI have not displayed email contents or verification codes.';
+
+    } catch (error) {
+      return 'I could not retrieve your emails. Please try again.';
+    }
+  }
+
   if (/\b(weather|temperature|forecast|raining|snowing)\b/i.test(text)) {
     return await getWeather();
   }
@@ -352,6 +391,7 @@ async function handleLocalCommand(text) {
 
   return null;
 }
+
 
 // ============================================
 // GROQ AI BACKEND
