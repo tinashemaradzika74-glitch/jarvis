@@ -1,144 +1,269 @@
 
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JARVIS Animation AI</title>
+<title>JARVIS Animation Studio V3</title>
+
 <style>
 *{box-sizing:border-box}
 body{
-  margin:0;background:#07111f;color:#fff;
-  font-family:Arial,sans-serif;padding:20px;
+  margin:0;
+  background:#07111f;
+  color:#fff;
+  font-family:Arial,sans-serif;
+  padding:18px;
 }
 header{margin-bottom:22px}
 h1{font-size:25px;margin:0}
-p{color:#9eafc4}
+p{color:#9eafc4;line-height:1.5}
 .panel{
-  background:#101e30;border:1px solid #263950;
-  border-radius:14px;padding:16px;margin-bottom:16px;
+  background:#101e30;
+  border:1px solid #263950;
+  border-radius:14px;
+  padding:16px;
+  margin-bottom:16px;
 }
 canvas{
-  width:100%;display:block;background:#dceaf5;
+  width:100%;
+  display:block;
+  background:#dceaf5;
   border-radius:10px;
 }
 button{
-  background:#1677e8;color:white;border:0;
-  padding:12px 16px;border-radius:9px;
-  font-weight:bold;margin:5px;cursor:pointer;
+  background:#1677e8;
+  color:white;
+  border:0;
+  padding:12px 16px;
+  border-radius:9px;
+  font-weight:bold;
+  margin:5px 3px;
+  cursor:pointer;
 }
 input,select,textarea{
-  width:100%;padding:12px;margin:8px 0 14px;
-  background:#091524;color:white;
-  border:1px solid #34465d;border-radius:8px;
+  width:100%;
+  padding:12px;
+  margin:8px 0 14px;
+  background:#091524;
+  color:white;
+  border:1px solid #34465d;
+  border-radius:8px;
 }
-label{font-size:13px;color:#b7c8dc}
+label{
+  font-size:13px;
+  color:#b7c8dc;
+}
 .status{color:#61dba0;font-size:13px}
+.small{font-size:12px;color:#91a6bd}
 </style>
 </head>
+
 <body>
 
 <header>
-<h1>JARVIS ANIMATION AI</h1>
-<p>Independent 2D Animation Engine · V1.0</p>
-<span class="status" id="status">● Animation engine online</span>
+  <h1>JARVIS ANIMATION STUDIO</h1>
+  <p>Advanced 2D Character and Animation Engine</p>
+  <span class="status" id="status">● Loading character engine...</span>
 </header>
 
 <div class="panel">
-<h3>Animation Preview</h3>
-<canvas id="scene" width="1920" height="1080"></canvas>
-<button onclick="toggleAnimation()">Play / Pause</button>
-<button onclick="resetAnimation()">Restart</button>
+  <h3>Animation Preview</h3>
+
+  <canvas id="scene" width="1920" height="1080"></canvas>
+
+  <button onclick="toggleAnimation()">Play / Pause</button>
+  <button onclick="resetAnimation()">Restart</button>
 </div>
 
 <div class="panel">
-<h3>Character Controls</h3>
+  <h3>Text-to-Character Creator</h3>
 
-<label>Character name</label>
-<input id="character" value="Alex">
+  <p>Describe the character you want to create. Include their appearance, hairstyle, clothes and expression.</p>
 
-<label>Movement</label>
-<select id="movement" onchange="setMovement(this.value)">
-<option value="walk">Walking</option>
-<option value="run">Running</option>
-<option value="jump">Jumping</option>
-<option value="idle">Standing</option>
-</select>
+  <label>Character description</label>
+  <textarea id="characterDescription" rows="5"
+  placeholder="Example: A cartoon boy with dark curly hair, brown skin, green eyes, a red hoodie, black trousers and a confident expression."></textarea>
 
-<label>Character colour</label>
-<input id="colour" type="color" value="#172b48">
+  <button onclick="generateCharacter()">Create My Character</button>
+
+  <p class="small" id="characterMessage">
+    Ready to create your character.
+  </p>
 </div>
 
 <div class="panel">
-<h3>Character Designer</h3>
+  <h3>Character Settings</h3>
 
-<label>Character name</label>
-<input id="character" value="Alex">
+  <label>Character name</label>
+  <input id="designerName" value="Alex">
 
-<label>Skin colour</label>
-<input id="skin" type="color" value="#bd805e">
+  <label>Skin colour</label>
+  <input id="skin" type="color" value="#bd805e">
 
-<label>Hair colour</label>
-<input id="hair" type="color" value="#211c25">
+  <label>Hair colour</label>
+  <input id="hair" type="color" value="#211c25">
 
-<label>Hair style</label>
-<select id="hairStyle">
-<option value="spiky">Spiky</option>
-<option value="short">Short</option>
-<option value="curly">Curly</option>
-<option value="long">Long</option>
-</select>
+  <label>Hair style</label>
+  <select id="hairStyle">
+    <option value="spiky">Spiky</option>
+    <option value="short">Short</option>
+    <option value="curly">Curly</option>
+    <option value="long">Long</option>
+  </select>
 
-<label>Head shape</label>
-<select id="headShape">
-<option value="round">Round</option>
-<option value="oval">Oval</option>
-<option value="square">Square</option>
-</select>
+  <label>Head shape</label>
+  <select id="headShape">
+    <option value="round">Round</option>
+    <option value="oval">Oval</option>
+    <option value="square">Square</option>
+  </select>
 
-<label>Body shape</label>
-<select id="bodyShape">
-<option value="average">Average</option>
-<option value="slim">Slim</option>
-<option value="broad">Broad</option>
-</select>
+  <label>Body shape</label>
+  <select id="bodyShape">
+    <option value="average">Average</option>
+    <option value="slim">Slim</option>
+    <option value="broad">Broad</option>
+  </select>
 
-<label>Shirt colour</label>
-<input id="shirt" type="color" value="#2878d0">
+  <label>Shirt colour</label>
+  <input id="shirt" type="color" value="#2878d0">
 
-<label>Trousers colour</label>
-<input id="trousers" type="color" value="#202d40">
+  <label>Trousers colour</label>
+  <input id="trousers" type="color" value="#202d40">
 
-<label>Expression</label>
-<select id="expression">
-<option value="neutral">Neutral</option>
-<option value="happy">Happy</option>
-<option value="sad">Sad</option>
-<option value="surprised">Surprised</option>
-</select>
+  <label>Expression</label>
+  <select id="expression">
+    <option value="neutral">Neutral</option>
+    <option value="happy">Happy</option>
+    <option value="sad">Sad</option>
+    <option value="surprised">Surprised</option>
+  </select>
 
-<button onclick="updateCharacter()">
-Apply Character Changes
-</button>
+  <button onclick="updateCharacter()">Apply Settings</button>
 </div>
 
 <div class="panel">
-<h3>Scene Director</h3>
-<label>Describe your scene</label>
-<textarea id="prompt" rows="3"
-placeholder="A stick figure walks through a city..."></textarea>
-<button onclick="createScene()">Create Scene</button>
-<p id="message">Ready for instructions.</p>
+  <h3>Movement Controls</h3>
+
+  <label>Movement</label>
+  <select id="movement" onchange="setMovement(this.value)">
+    <option value="walk">Walking</option>
+    <option value="run">Running</option>
+    <option value="jump">Jumping</option>
+    <option value="idle">Standing</option>
+    <option value="wave">Waving</option>
+  </select>
 </div>
-<script src="character-engine.js"></script>
+
+<div class="panel">
+  <h3>Scene Director</h3>
+
+  <label>Describe your scene</label>
+  <textarea id="prompt" rows="4"
+  placeholder="A cartoon character walks through a futuristic city at sunset..."></textarea>
+
+  <button onclick="createScene()">Create Scene</button>
+
+  <p id="message">Ready for scene instructions.</p>
+</div>
+
+<script src="character-engine.js?v=3.0"></script>
+
 <script>
-const canvas=document.getElementById("scene");
-const ctx=canvas.getContext("2d");
+const canvas = document.getElementById("scene");
+const ctx = canvas.getContext("2d");
 
-let playing=true;
-let movement="walk";
-let frame=0;
-let characterX=960;
+let playing = true;
+let movement = "walk";
+let frame = 0;
+let characterX = 960;
+let alex;
+
+function setStatus(message, colour="#61dba0"){
+  const status = document.getElementById("status");
+  status.textContent = message;
+  status.style.color = colour;
+}
+
+function createDefaultCharacter(){
+  return new JarvisCharacter({
+    name:"Alex",
+    skin:"#bd805e",
+    hair:"#211c25",
+    shirt:"#2878d0",
+    trousers:"#202d40",
+    hairStyle:"spiky",
+    headShape:"oval",
+    bodyShape:"average"
+  });
+}
+
+function generateCharacter(){
+  const description =
+    document.getElementById("characterDescription").value.trim();
+
+  if(!description){
+    document.getElementById("characterMessage").textContent =
+      "Please describe your character first.";
+    return;
+  }
+
+  try{
+    if(typeof JarvisCharacter.fromDescription !== "function"){
+      throw new Error("The loaded character engine does not support text descriptions.");
+    }
+
+    alex = JarvisCharacter.fromDescription(description);
+
+    if(!alex){
+      throw new Error("The character engine did not return a character.");
+    }
+
+    document.getElementById("designerName").value =
+      alex.name || "My Character";
+
+    drawScene();
+
+    document.getElementById("characterMessage").textContent =
+      "Character created from your description.";
+
+  }catch(error){
+    document.getElementById("characterMessage").textContent =
+      "Character creation error: " + error.message;
+    console.error(error);
+  }
+}
+
+function updateCharacter(){
+  if(!alex) return;
+
+  alex.name = document.getElementById("designerName").value;
+
+  alex.appearance.skin = document.getElementById("skin").value;
+  alex.appearance.hair = document.getElementById("hair").value;
+  alex.appearance.shirt = document.getElementById("shirt").value;
+  alex.appearance.trousers = document.getElementById("trousers").value;
+
+  alex.appearance.hairStyle =
+    document.getElementById("hairStyle").value;
+
+  alex.appearance.headShape =
+    document.getElementById("headShape").value;
+
+  alex.appearance.bodyShape =
+    document.getElementById("bodyShape").value;
+
+  alex.setExpression(
+    document.getElementById("expression").value
+  );
+
+  drawScene();
+
+  document.getElementById("characterMessage").textContent =
+    "Character settings updated.";
+}
 
 function line(x1,y1,x2,y2,width=12){
   ctx.beginPath();
@@ -149,42 +274,35 @@ function line(x1,y1,x2,y2,width=12){
   ctx.stroke();
 }
 
-const alex = new JarvisCharacter({
-  name: "Alex",
-  skin: "#bd805e",
-  hair: "#211c25",
-  shirt: "#2878d0",
-  trousers: "#202d40",
-  hairStyle: "spiky",
-  headShape: "oval",
-  bodyShape: "average"
-});
+function drawCharacter(){
+  if(!alex) return;
 
-function drawCharacter() {
-  alex.moveTo(characterX, 650);
+  alex.moveTo(characterX,650);
   alex.setPose(movement);
-  alex.draw(ctx, frame);
+  alex.draw(ctx,frame);
 }
 
 function drawScene(){
   ctx.clearRect(0,0,1920,1080);
 
-  // Sky
   const gradient=ctx.createLinearGradient(0,0,0,1080);
   gradient.addColorStop(0,"#87c8ef");
   gradient.addColorStop(1,"#e9f2f9");
+
   ctx.fillStyle=gradient;
   ctx.fillRect(0,0,1920,1080);
 
   // Background buildings
-  ctx.fillStyle="#b0c5d5";
   for(let i=0;i<1920;i+=260){
+    ctx.fillStyle="#b0c5d5";
     ctx.fillRect(i,300,180,450);
+
     ctx.fillStyle="#dceaf5";
+
     for(let j=0;j<3;j++){
       ctx.fillRect(i+25+j*48,350,24,35);
+      ctx.fillRect(i+25+j*48,420,24,35);
     }
-    ctx.fillStyle="#b0c5d5";
   }
 
   // Ground
@@ -198,19 +316,28 @@ function drawScene(){
   ctx.fillStyle="#142b43";
   ctx.font="bold 34px Arial";
   ctx.textAlign="center";
-  ctx.fillText(document.getElementById("character").value,
-               characterX,390);
+  ctx.fillText(
+    alex ? alex.name : "Character",
+    characterX,
+    390
+  );
 }
 
 function animate(){
   if(playing){
     frame++;
-    if(movement==="walk"||movement==="run"){
-      characterX+=movement==="run"?2.5:1;
-      if(characterX>1750)characterX=170;
+
+    if(movement==="walk" || movement==="run"){
+      characterX += movement==="run" ? 2.5 : 1;
+
+      if(characterX>1750){
+        characterX=170;
+      }
     }
+
     drawScene();
   }
+
   requestAnimationFrame(animate);
 }
 
@@ -226,36 +353,34 @@ function resetAnimation(){
 
 function setMovement(value){
   movement=value;
+  drawScene();
 }
 
 function createScene(){
-  const prompt=document.getElementById("prompt").value;
-  document.getElementById("message").textContent=
-    prompt ? "Scene description received. AI scene generation is our next development stage."
+  const prompt =
+    document.getElementById("prompt").value.trim();
+
+  document.getElementById("message").textContent =
+    prompt
+    ? "Scene description received. Automatic story and environment generation is still being developed."
     : "Please enter a scene description.";
 }
 
-drawScene();
-animate();
-function updateCharacter() {
-  alex.name = document.getElementById("character").value;
+try{
+  if(typeof JarvisCharacter === "undefined"){
+    throw new Error("character-engine.js could not be loaded.");
+  }
 
-  alex.appearance.skin = document.getElementById("skin").value;
-  alex.appearance.hair = document.getElementById("hair").value;
-  alex.appearance.shirt = document.getElementById("shirt").value;
-  alex.appearance.trousers = document.getElementById("trousers").value;
-
-  alex.appearance.hairStyle = document.getElementById("hairStyle").value;
-  alex.appearance.headShape = document.getElementById("headShape").value;
-  alex.appearance.bodyShape = document.getElementById("bodyShape").value;
-
-  alex.setExpression(document.getElementById("expression").value);
-
+  alex = createDefaultCharacter();
+  setStatus("● V3 character engine loaded");
   drawScene();
+  animate();
 
-  document.getElementById("message").textContent =
-    "Character updated successfully.";
+}catch(error){
+  setStatus("● Engine loading error", "#ff7777");
+  console.error(error);
 }
 </script>
+
 </body>
 </html>
