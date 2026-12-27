@@ -1,15 +1,15 @@
 
 
-
 'use strict';
 
 // ============================================
-// JARVIS V3.1
-// Groq AI + ElevenLabs + Microphone + Weather
-// Designed for your existing index.html
+// JARVIS V4.0
+// Groq AI + Conversation Memory + Weather
+// Speech + Double-Clap Activation
+// ChatGPT-style Interface
 // ============================================
 
-const VERSION = '3.1';
+const VERSION = '4.0';
 const API_URL = 'https://jarvis-api.tinamaradzika.workers.dev';
 
 const $ = id => document.getElementById(id);
@@ -32,19 +32,16 @@ let settings = {
 };
 
 try {
-  const saved = JSON.parse(
-    localStorage.getItem('jarvis-settings') || '{}'
-  );
-  settings = { ...settings, ...saved };
+  settings = {
+    ...settings,
+    ...JSON.parse(localStorage.getItem('jarvis-settings') || '{}')
+  };
 } catch (error) {
-  console.warn('Settings could not be loaded.', error);
+  console.warn('Settings could not be loaded.');
 }
 
 function saveSettings() {
-  localStorage.setItem(
-    'jarvis-settings',
-    JSON.stringify(settings)
-  );
+  localStorage.setItem('jarvis-settings', JSON.stringify(settings));
 }
 
 // ============================================
@@ -55,17 +52,15 @@ let accessCode = localStorage.getItem('jarvis-access-code');
 
 if (!accessCode) {
   const entered = prompt('Enter your JARVIS access code:');
+  accessCode = entered ? entered.trim() : '';
 
-  if (entered && entered.trim()) {
-    accessCode = entered.trim();
+  if (accessCode) {
     localStorage.setItem('jarvis-access-code', accessCode);
-  } else {
-    accessCode = '';
   }
 }
 
-// Keep your access code private.
-// Never put it in this file or commit it to GitHub.
+// Keep access codes and API keys private.
+// Never put them in GitHub source code.
 
 // ============================================
 // CONVERSATION MEMORY
@@ -73,14 +68,12 @@ if (!accessCode) {
 
 let conversation = [];
 const MAX_HISTORY = 30;
-// ============================================
-// PERMANENT CONVERSATION MEMORY
-// ============================================
 
 let currentConversationId =
   localStorage.getItem('jarvis-current-conversation') || null;
 
 let savedConversations = [];
+
 function remember(role, content) {
   conversation.push({ role, content });
 
@@ -88,6 +81,64 @@ function remember(role, content) {
     conversation = conversation.slice(-MAX_HISTORY);
   }
 }
+
+// ============================================
+// STATE
+// ============================================
+
+function setState(state) {
+  const core = $('core');
+  const label = $('stateText');
+
+  if (core) core.dataset.state = state;
+  if (label) label.textContent = stateLabels[state] || state;
+}
+
+// ============================================
+// CHAT DISPLAY
+// ============================================
+
+function addMessage(role, text) {
+  const chat = $('chat');
+  if (!chat) return null;
+
+  const message = document.createElement('div');
+
+  message.className = 'msg ' + role;
+  message.textContent = text;
+
+  chat.appendChild(message);
+  chat.scrollTop = chat.scrollHeight;
+
+  return message;
+}
+
+function addPlayButton(text, messageElement) {
+  if (!messageElement) return;
+
+  const button = document.createElement('button');
+
+  button.type = 'button';
+  button.textContent = '▶ Play response';
+
+  button.addEventListener('click', () => speak(text));
+
+  messageElement.appendChild(document.createElement('br'));
+  messageElement.appendChild(button);
+}
+
+// ============================================
+// STOP SPEAKING
+// ============================================
+
+function stopSpeaking() {
+  if ('speechSynthesis' in window) {
+    speechSynthesis.cancel();
+  }
+
+  setState('idle');
+}
+
 // ============================================
 // LOAD SAVED CONVERSATIONS
 // ============================================
@@ -107,23 +158,18 @@ async function loadSavedConversations() {
       })
     });
 
-    if (!response.ok) {
-      throw new Error('Could not load conversations.');
-    }
+    if (!response.ok) throw new Error('Could not load conversations.');
 
     const data = await response.json();
     savedConversations = data.conversations || [];
 
-    console.log(
-      'JARVIS loaded',
-      savedConversations.length,
-      'saved conversations.'
-    );
+    console.log('Loaded saved conversations:', savedConversations.length);
 
   } catch (error) {
     console.error('Memory error:', error);
   }
 }
+
 // ============================================
 // OPEN SAVED CONVERSATION
 // ============================================
@@ -144,19 +190,16 @@ async function openSavedConversation(id) {
       })
     });
 
-    if (!response.ok) {
-      throw new Error('Could not open conversation.');
-    }
+    if (!response.ok) throw new Error('Could not open conversation.');
 
     const data = await response.json();
     const messages = data.messages || [];
 
     conversation = [];
-    const chat = $('chat');
-
-    if (chat) chat.innerHTML = '';
+    $('chat').innerHTML = '';
 
     currentConversationId = id;
+
     localStorage.setItem('jarvis-current-conversation', id);
 
     messages.forEach(message => {
@@ -174,53 +217,9 @@ async function openSavedConversation(id) {
     setState('idle');
 
   } catch (error) {
-    console.error('Could not open saved conversation:', error);
-    addMessage('jarvis', 'I could not retrieve that conversation, Sir.');
+    console.error(error);
+    addMessage('jarvis', 'I could not retrieve that conversation.');
   }
-}
-// ============================================
-// INTERFACE
-// ============================================
-
-function setState(state) {
-  const core = $('core');
-  const label = $('stateText');
-
-  if (core) core.dataset.state = state;
-  if (label) label.textContent = stateLabels[state] || state;
-}
-
-function addMessage(role, text) {
-  const chat = $('chat');
-
-  if (!chat) {
-    console.error('JARVIS: Chat element not found.');
-    return null;
-  }
-
-  const message = document.createElement('div');
-  message.className = 'message ' + role;
-  message.textContent = text;
-
-  chat.appendChild(message);
-  chat.scrollTop = chat.scrollHeight;
-
-  return message;
-}
-
-function addPlayButton(text, messageElement) {
-  if (!messageElement) return;
-
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.textContent = '▶ Play response';
-
-  button.addEventListener('click', () => {
-    speak(text, true);
-  });
-
-  messageElement.appendChild(document.createElement('br'));
-  messageElement.appendChild(button);
 }
 
 // ============================================
@@ -230,28 +229,22 @@ function addPlayButton(text, messageElement) {
 async function checkConnection() {
   const connection = $('connection');
 
-  if (connection) {
-    connection.textContent = 'Connecting...';
-  }
+  if (connection) connection.textContent = 'Connecting...';
 
   try {
     const response = await fetch(API_URL);
 
-    if (!response.ok) {
-      throw new Error('Server unavailable');
-    }
+    if (!response.ok) throw new Error('Server unavailable');
 
     const data = await response.json();
 
-    if (data.ok) {
-      if (connection) connection.textContent = 'AI connected';
-      console.log('JARVIS backend connected.');
-    } else {
-      throw new Error('Health check failed');
-    }
+    if (!data.ok) throw new Error('Health check failed');
+
+    if (connection) connection.textContent = 'AI connected';
+
   } catch (error) {
     if (connection) connection.textContent = 'AI connection error';
-    console.error('Connection error:', error);
+    console.error(error);
   }
 }
 
@@ -280,9 +273,7 @@ async function getWeather() {
 
           const response = await fetch(url);
 
-          if (!response.ok) {
-            throw new Error('Weather unavailable');
-          }
+          if (!response.ok) throw new Error('Weather unavailable');
 
           const data = await response.json();
           const weather = data.current;
@@ -326,9 +317,7 @@ async function getWeather() {
           resolve('I could not retrieve the weather right now.');
         }
       },
-      () => {
-        resolve('Please allow location access so I can check the weather.');
-      },
+      () => resolve('Please allow location access to check the weather.'),
       { timeout: 10000 }
     );
   });
@@ -365,7 +354,7 @@ async function handleLocalCommand(text) {
 }
 
 // ============================================
-// GROQ AI
+// GROQ AI BACKEND
 // ============================================
 
 async function getReply(text) {
@@ -380,10 +369,10 @@ async function getReply(text) {
       'Authorization': 'Bearer ' + accessCode
     },
     body: JSON.stringify({
-  messages: conversation,
-  useSir: settings.useSir,
-  conversationId: currentConversationId
-})
+      messages: conversation,
+      useSir: settings.useSir,
+      conversationId: currentConversationId
+    })
   });
 
   if (!response.ok) {
@@ -405,35 +394,52 @@ async function getReply(text) {
     data.message ||
     data.choices?.[0]?.message?.content;
 
-  if (!reply) {
-    throw new Error('JARVIS returned an empty response.');
-  }
+  if (!reply) throw new Error('JARVIS returned an empty response.');
 
   if (data.conversationId) {
-  currentConversationId = data.conversationId;
-  localStorage.setItem(
-    'jarvis-current-conversation',
-    currentConversationId
-  );
+    currentConversationId = data.conversationId;
+
+    localStorage.setItem(
+      'jarvis-current-conversation',
+      currentConversationId
+    );
+  }
+
+  return reply;
 }
 
-return reply;
-}
+// ============================================
+// TEXT TO SPEECH
+// ============================================
+
 function speak(text) {
-  if (!settings.voiceEnabled) return;
+  if (!settings.voiceEnabled || !('speechSynthesis' in window)) {
+    return Promise.resolve();
+  }
 
   speechSynthesis.cancel();
 
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = 'en-GB';
-  utterance.rate = 1.15;
-  utterance.pitch = 0.85;
+  return new Promise(resolve => {
+    const utterance = new SpeechSynthesisUtterance(text);
 
-  utterance.onstart = () => setState('speaking');
-  utterance.onend = () => setState('idle');
-  utterance.onerror = () => setState('idle');
+    utterance.lang = 'en-GB';
+    utterance.rate = 1.05;
+    utterance.pitch = 0.9;
 
-  speechSynthesis.speak(utterance);
+    utterance.onstart = () => setState('speaking');
+
+    utterance.onend = () => {
+      setState('idle');
+      resolve();
+    };
+
+    utterance.onerror = () => {
+      setState('idle');
+      resolve();
+    };
+
+    speechSynthesis.speak(utterance);
+  });
 }
 
 // ============================================
@@ -490,11 +496,12 @@ async function sendMessage() {
 }
 
 // ============================================
-// MICROPHONE
+// MICROPHONE / SPEECH RECOGNITION
 // ============================================
 
 let recognition = null;
 let listening = false;
+let recognitionGotFinalResult = false;
 
 function startListening() {
   const SpeechRecognition =
@@ -502,7 +509,7 @@ function startListening() {
     window.webkitSpeechRecognition;
 
   if (!SpeechRecognition) {
-    addMessage('jarvis', 'Voice recognition is not supported.');
+    addMessage('jarvis', 'Voice recognition is not supported in this browser.');
     return;
   }
 
@@ -517,6 +524,8 @@ function startListening() {
   recognition.continuous = false;
   recognition.interimResults = true;
 
+  recognitionGotFinalResult = false;
+
   recognition.onstart = () => {
     listening = true;
     setState('listening');
@@ -527,11 +536,13 @@ function startListening() {
 
     for (let i = event.resultIndex; i < event.results.length; i++) {
       result += event.results[i][0].transcript;
+
+      if (event.results[i].isFinal) {
+        recognitionGotFinalResult = true;
+      }
     }
 
-    const input = $('input');
-
-    if (input) input.value = result;
+    if ($('input')) $('input').value = result;
   };
 
   recognition.onerror = event => {
@@ -543,15 +554,16 @@ function startListening() {
   };
 
   recognition.onend = () => {
-  listening = false;
-  setState('idle');
+    listening = false;
 
-  const input = $('input');
+    const input = $('input');
 
-  if (input && input.value.trim()) {
-    sendMessage();
-  }
-};
+    if (recognitionGotFinalResult && input && input.value.trim()) {
+      sendMessage();
+    } else {
+      setState('idle');
+    }
+  };
 
   try {
     recognition.start();
@@ -562,15 +574,147 @@ function startListening() {
 }
 
 // ============================================
-// SETTINGS WINDOW
+// DOUBLE-CLAP ACTIVATION
+// ============================================
+
+let clapStream = null;
+let clapAudioContext = null;
+let clapDetectorActive = false;
+let lastClapTime = 0;
+let clapAnimation = null;
+
+function updateClapButton() {
+  const button = $('clapButton');
+
+  if (!button) return;
+
+  button.textContent = clapDetectorActive ? '👏 On' : '👏';
+  button.setAttribute('aria-pressed', String(clapDetectorActive));
+
+  button.title = clapDetectorActive
+    ? 'Double-clap detection is enabled'
+    : 'Enable double-clap activation';
+}
+
+function stopClapDetection() {
+  clapDetectorActive = false;
+
+  if (clapAnimation) {
+    cancelAnimationFrame(clapAnimation);
+    clapAnimation = null;
+  }
+
+  if (clapStream) {
+    clapStream.getTracks().forEach(track => track.stop());
+    clapStream = null;
+  }
+
+  if (clapAudioContext) {
+    clapAudioContext.close().catch(() => {});
+    clapAudioContext = null;
+  }
+
+  updateClapButton();
+}
+
+async function startClapDetection() {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    addMessage('jarvis', 'Microphone access is unavailable in this browser.');
+    return;
+  }
+
+  try {
+    clapStream = await navigator.mediaDevices.getUserMedia({
+      audio: true
+    });
+
+    const AudioContext =
+      window.AudioContext || window.webkitAudioContext;
+
+    if (!AudioContext) {
+      throw new Error('Audio detection is not supported.');
+    }
+
+    clapAudioContext = new AudioContext();
+
+    await clapAudioContext.resume();
+
+    const source =
+      clapAudioContext.createMediaStreamSource(clapStream);
+
+    const analyser = clapAudioContext.createAnalyser();
+
+    analyser.fftSize = 2048;
+
+    source.connect(analyser);
+
+    const data = new Uint8Array(analyser.fftSize);
+
+    clapDetectorActive = true;
+    lastClapTime = 0;
+
+    updateClapButton();
+
+    function detect() {
+      if (!clapDetectorActive) return;
+
+      analyser.getByteTimeDomainData(data);
+
+      let peak = 0;
+
+      for (let i = 0; i < data.length; i++) {
+        peak = Math.max(
+          peak,
+          Math.abs(data[i] - 128) / 128
+        );
+      }
+
+      const now = Date.now();
+
+      if (peak > 0.55 && now - lastClapTime > 180) {
+
+        if (lastClapTime && now - lastClapTime < 900) {
+          stopClapDetection();
+
+          setTimeout(() => {
+            startListening();
+          }, 350);
+
+          return;
+        }
+
+        lastClapTime = now;
+      }
+
+      clapAnimation = requestAnimationFrame(detect);
+    }
+
+    detect();
+
+  } catch (error) {
+    console.error('Clap detection error:', error);
+
+    addMessage('jarvis', 'I could not activate clap detection. Please check microphone permission.');
+
+    stopClapDetection();
+  }
+}
+
+function toggleClapDetection() {
+  if (clapDetectorActive) {
+    stopClapDetection();
+  } else {
+    startClapDetection();
+  }
+}
+
+// ============================================
+// SETTINGS
 // ============================================
 
 function setupSettings() {
   const dialog = $('settings');
-  const open = $('openSettings');
-  const close = $('closeSettings');
   const sir = $('sirToggle');
-  const clear = $('clearChat');
 
   if (sir) {
     sir.checked = settings.useSir;
@@ -581,121 +725,116 @@ function setupSettings() {
     });
   }
 
-  if (open && dialog) {
-    open.addEventListener('click', () => {
-      dialog.showModal();
-    });
+  $('openSettings')?.addEventListener('click', () => {
+    dialog?.showModal();
+  });
+
+  $('closeSettings')?.addEventListener('click', () => {
+    dialog?.close();
+  });
+
+  $('clearChat')?.addEventListener('click', () => {
+    const chat = $('chat');
+
+    if (chat) chat.innerHTML = '';
+
+    conversation = [];
+
+    currentConversationId = null;
+
+    localStorage.removeItem('jarvis-current-conversation');
+
+    stopSpeaking();
+
+    if (listening && recognition) {
+      recognition.stop();
+    }
+
+    addMessage(
+      'jarvis',
+      'Conversation cleared. How may I assist you?'
+    );
+  });
+}
+
+// ============================================
+// HISTORY
+// ============================================
+
+async function showHistory() {
+  await loadSavedConversations();
+
+  if (!savedConversations.length) {
+    alert('No saved conversations found.');
+    return;
   }
 
-  if (close && dialog) {
-    close.addEventListener('click', () => {
-      dialog.close();
-    });
-  }
+  const choices = savedConversations.map((item, index) =>
+    `${index + 1}. ${item.title || 'Untitled conversation'}`
+  ).join('\n');
 
-  if (clear) {
-    clear.addEventListener('click', () => {
-      const chat = $('chat');
+  const selected = prompt(
+    'JARVIS conversation history:\n\n' +
+    choices +
+    '\n\nEnter a conversation number:'
+  );
 
-      if (chat) chat.innerHTML = '';
+  const index = Number(selected) - 1;
 
-      conversation = [];
-
-// Start a fresh conversation
-currentConversationId = null;
-localStorage.removeItem('jarvis-current-conversation');
-
-stopSpeaking();
-
-      addMessage(
-        'jarvis',
-        'Conversation cleared. How may I assist you?'
-      );
-    });
+  if (
+    selected &&
+    Number.isInteger(index) &&
+    index >= 0 &&
+    index < savedConversations.length
+  ) {
+    await openSavedConversation(savedConversations[index].id);
   }
 }
 
 // ============================================
-// CONNECT THE EXISTING HTML
+// INTERFACE CONTROLS
 // ============================================
-
 
 function setupControls() {
   const composer = $('composer');
   const mic = $('mic');
+  const clapButton = $('clapButton');
   const input = $('input');
 
-  if (composer) {
-    composer.addEventListener('submit', event => {
+  composer?.addEventListener('submit', event => {
+    event.preventDefault();
+    sendMessage();
+  });
+
+  mic?.addEventListener('click', startListening);
+
+  clapButton?.addEventListener('click', toggleClapDetection);
+
+  input?.addEventListener('keydown', event => {
+    if (event.key === 'Enter') {
       event.preventDefault();
       sendMessage();
-    });
-  }
-
-  if (mic) {
-    mic.addEventListener('click', startListening);
-  }
-
-  if (input) {
-    input.addEventListener('keydown', event => {
-      if (event.key === 'Enter') {
-        event.preventDefault();
-        sendMessage();
-      }
-    });
-  }
-
-  // Create conversation history button
-  const historyButton = document.createElement('button');
-  historyButton.id = 'historyButton';
-  historyButton.textContent = 'History';
-  historyButton.type = 'button';
-
-  historyButton.style.cssText =
-    'padding:8px 14px; margin:8px; border-radius:8px; cursor:pointer;';
-
-  historyButton.addEventListener('click', async () => {
-    await loadSavedConversations();
-
-    if (!savedConversations.length) {
-      alert('No saved conversations found.');
-      return;
-    }
-
-    const choices = savedConversations.map((item, index) =>
-      `${index + 1}. ${item.title}`
-    ).join('\n');
-
-    const selected = prompt(
-      'JARVIS conversation history:\n\n' +
-      choices +
-      '\n\nEnter a conversation number:'
-    );
-
-    const index = Number(selected) - 1;
-
-    if (
-      selected &&
-      Number.isInteger(index) &&
-      index >= 0 &&
-      index < savedConversations.length
-    ) {
-      await openSavedConversation(savedConversations[index].id);
     }
   });
 
-  const header = document.querySelector('header');
+  const historyButton = document.createElement('button');
 
-  if (header) {
-    header.appendChild(historyButton);
-  }
+  historyButton.id = 'historyButton';
+  historyButton.type = 'button';
+  historyButton.textContent = 'History';
+
+  historyButton.addEventListener('click', showHistory);
+
+  $('openSettings')?.parentElement?.appendChild(historyButton);
+
+  updateClapButton();
 }
 
 // ============================================
 // START JARVIS
 // ============================================
 
-function initialiseJarvis() {
+async function initialiseJarvis() {
   console.log('JARVIS V' + VERSION + ' starting...');
 
   setupControls();
@@ -704,7 +843,8 @@ function initialiseJarvis() {
   setState('idle');
 
   checkConnection();
-loadSavedConversations();
+  loadSavedConversations();
+
   const chat = $('chat');
 
   if (chat && chat.children.length === 0) {
@@ -724,124 +864,5 @@ if (document.readyState === 'loading') {
 } else {
   initialiseJarvis();
 }
-// ============================================
-// JARVIS DOUBLE-CLAP ACTIVATION
-// ============================================
 
-let clapStream = null;
-let clapAudioContext = null;
-let clapDetectorActive = false;
-let lastClapTime = 0;
-let clapAnimation = null;
 
-function stopClapDetection() {
-  clapDetectorActive = false;
-
-  if (clapAnimation) {
-    cancelAnimationFrame(clapAnimation);
-    clapAnimation = null;
-  }
-
-  if (clapStream) {
-    clapStream.getTracks().forEach(track => track.stop());
-    clapStream = null;
-  }
-
-  if (clapAudioContext) {
-    clapAudioContext.close();
-    clapAudioContext = null;
-  }
-}
-
-async function startClapDetection() {
-  try {
-    clapStream = await navigator.mediaDevices.getUserMedia({
-      audio: true
-    });
-
-    const AudioContext =
-      window.AudioContext || window.webkitAudioContext;
-
-    clapAudioContext = new AudioContext();
-
-    await clapAudioContext.resume();
-
-    const source =
-      clapAudioContext.createMediaStreamSource(clapStream);
-
-    const analyser = clapAudioContext.createAnalyser();
-    analyser.fftSize = 2048;
-
-    source.connect(analyser);
-
-    const data = new Uint8Array(analyser.fftSize);
-
-    clapDetectorActive = true;
-    lastClapTime = 0;
-
-    function detect() {
-      if (!clapDetectorActive) return;
-
-      analyser.getByteTimeDomainData(data);
-
-      let peak = 0;
-
-      for (let i = 0; i < data.length; i++) {
-        peak = Math.max(
-          peak,
-          Math.abs(data[i] - 128) / 128
-        );
-      }
-
-      const now = Date.now();
-
-      if (peak > 0.55 && now - lastClapTime > 180) {
-        if (lastClapTime && now - lastClapTime < 900) {
-  stopClapDetection();
-
-  setTimeout(() => {
-    startListening();
-  }, 500);
-
-  return;
-}
-
-        lastClapTime = now;
-      }
-
-      clapAnimation = requestAnimationFrame(detect);
-    }
-
-    detect();
-
-  } catch (error) {
-    console.error('Clap detection error:', error);
-    addMessage('jarvis', 'I could not access the microphone.');
-    stopClapDetection();
-  }
-}
-
-// Add an activation button
-const clapButton = document.createElement('button');
-
-clapButton.type = 'button';
-clapButton.textContent = 'Enable Double Clap';
-
-const composer = document.getElementById('composer');
-
-if (composer) {
-  composer.insertBefore(clapButton, composer.firstChild);
-}
-
-clapButton.addEventListener('click', async () => {
-  if (clapDetectorActive) {
-    stopClapDetection();
-    clapButton.textContent = 'Enable Double Clap';
-  } else {
-    await startClapDetection();
-
-    if (clapDetectorActive) {
-      clapButton.textContent = 'Clap Detection On';
-    }
-  }
-});
