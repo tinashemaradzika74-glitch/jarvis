@@ -329,9 +329,15 @@ async function getWeather() {
 
 
 async function handleLocalCommand(text) {
-  // Gmail requests
-  if (/\b(check|read|show|look at|review)\b.*\b(email|emails|mail|inbox|messages)\b|\b(any new emails|new emails|check my gmail)\b/i.test(text)) {
+  // Recognise natural Gmail requests
+  const gmailRequest =
+    /\b(email|emails|gmail|inbox|mail|message|messages|verification|verify|confirmation)\b/i.test(text) &&
+    /\b(check|read|show|find|look|search|see|received|arrived|got|have|any|new|whether|if)\b/i.test(text);
+
+  if (gmailRequest) {
     try {
+      addMessage('jarvis', 'Checking your Gmail inbox...');
+
       const response = await fetch(API_URL, {
         method: 'POST',
         headers: {
@@ -346,23 +352,43 @@ async function handleLocalCommand(text) {
       const data = await response.json();
 
       if (!response.ok) {
-        return 'I could not access Gmail: ' +
+        return 'Gmail error: ' +
           (data.error || 'Please reconnect Gmail.');
       }
 
       if (!data.emails || data.emails.length === 0) {
-        return 'Your inbox returned no recent messages.';
+        return 'I could not find any recent emails.';
       }
 
-      return 'I found these recent emails:\n\n' +
+      const matches = data.emails.filter(email =>
+        /verification|verify|confirmation|confirm|security|sign.?in|login/i.test(
+          (email.subject || '') + ' ' + (email.from || '')
+        )
+      );
+
+      if (/\b(verification|verify|confirmation|confirm)\b/i.test(text)) {
+        if (!matches.length) {
+          return 'I checked your five most recent emails but found no obvious verification or confirmation email.';
+        }
+
+        return 'I found possible verification or confirmation emails:\n\n' +
+          matches.map((email, index) =>
+            `${index + 1}. ${email.subject || 'No subject'}\n` +
+            `From: ${email.from || 'Unknown'}\n` +
+            `Date: ${email.date || 'Unknown'}`
+          ).join('\n\n') +
+          '\n\nPlease open the original email yourself to view any verification code.';
+      }
+
+      return 'Here are your recent emails:\n\n' +
         data.emails.map((email, index) =>
           `${index + 1}. ${email.subject || 'No subject'}\n` +
           `From: ${email.from || 'Unknown'}\n` +
           `Date: ${email.date || 'Unknown'}`
-        ).join('\n\n') +
-        '\n\nI have not displayed email contents or verification codes.';
+        ).join('\n\n');
 
     } catch (error) {
+      console.error('Gmail command error:', error);
       return 'I could not retrieve your emails. Please try again.';
     }
   }
@@ -391,6 +417,8 @@ async function handleLocalCommand(text) {
 
   return null;
 }
+
+
 
 
 // ============================================
