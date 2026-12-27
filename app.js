@@ -957,7 +957,8 @@ async function initialiseJarvis() {
 
   setupControls();
   setupSettings();
-
+  checkGmailCallback();
+  
   setState('idle');
 
   checkConnection();
