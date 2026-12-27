@@ -944,7 +944,7 @@ function setupControls() {
   historyButton.addEventListener('click', showHistory);
 
   $('openSettings')?.parentElement?.appendChild(historyButton);
-
+  setupGmailButtons();
   updateClapButton();
 }
 
