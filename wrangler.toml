@@ -9,3 +9,15 @@ ALLOWED_ORIGIN = "https://tinashemaradzika74-glitch.github.io"
 binding = "DB"
 database_name = "jarvis"
 database_id = "3510a495-b85e-4f3c-9bf9-d96a03202741"
+
+wrangler.toml
+
+
+{
+  // ...
+  "vars": {
+    "ALLOWED_ORIGIN": "https://tinashemaradzika74-glitch.github.io",
+    "GOOGLE_CLIENT_ID": "426742786359-nkfokh3kescffdspaem32cjbi-udg7q4v.apps.googleusercontent.com"
+  },
+  // ...
+}
