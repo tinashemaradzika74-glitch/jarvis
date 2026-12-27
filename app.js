@@ -780,10 +780,16 @@ async function checkGmail() {
   }
 }
 
-function setupGmailButtons() {
-  const container = $('openSettings')?.parentElement;
 
-  if (!container) return;
+function setupGmailButtons() {
+  if ($('connectGmail') || $('checkGmail')) return;
+
+  const dialog = $('settings');
+
+  if (!dialog) {
+    console.error('JARVIS settings dialog was not found.');
+    return;
+  }
 
   const connect = document.createElement('button');
   connect.id = 'connectGmail';
@@ -797,9 +803,10 @@ function setupGmailButtons() {
   inbox.textContent = 'Check Inbox';
   inbox.addEventListener('click', checkGmail);
 
-  container.appendChild(connect);
-  container.appendChild(inbox);
+  dialog.appendChild(connect);
+  dialog.appendChild(inbox);
 }
+
 
 function checkGmailCallback() {
   const params = new URLSearchParams(window.location.search);
