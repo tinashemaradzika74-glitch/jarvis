@@ -70,6 +70,59 @@ label{font-size:13px;color:#b7c8dc}
 </div>
 
 <div class="panel">
+<h3>Character Designer</h3>
+
+<label>Character name</label>
+<input id="character" value="Alex">
+
+<label>Skin colour</label>
+<input id="skin" type="color" value="#bd805e">
+
+<label>Hair colour</label>
+<input id="hair" type="color" value="#211c25">
+
+<label>Hair style</label>
+<select id="hairStyle">
+<option value="spiky">Spiky</option>
+<option value="short">Short</option>
+<option value="curly">Curly</option>
+<option value="long">Long</option>
+</select>
+
+<label>Head shape</label>
+<select id="headShape">
+<option value="round">Round</option>
+<option value="oval">Oval</option>
+<option value="square">Square</option>
+</select>
+
+<label>Body shape</label>
+<select id="bodyShape">
+<option value="average">Average</option>
+<option value="slim">Slim</option>
+<option value="broad">Broad</option>
+</select>
+
+<label>Shirt colour</label>
+<input id="shirt" type="color" value="#2878d0">
+
+<label>Trousers colour</label>
+<input id="trousers" type="color" value="#202d40">
+
+<label>Expression</label>
+<select id="expression">
+<option value="neutral">Neutral</option>
+<option value="happy">Happy</option>
+<option value="sad">Sad</option>
+<option value="surprised">Surprised</option>
+</select>
+
+<button onclick="updateCharacter()">
+Apply Character Changes
+</button>
+</div>
+
+<div class="panel">
 <h3>Scene Director</h3>
 <label>Describe your scene</label>
 <textarea id="prompt" rows="3"
