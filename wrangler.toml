@@ -6,7 +6,7 @@ compatibility_date = "2026-12-17"
 [vars]
 ALLOWED_ORIGIN = "https://tinashemaradzika74-glitch.github.io"
 GOOGLE_REDIRECT_URI = "https://jarvis-api.tinamaradzika.workers.dev/oauth/google/callback"
-GOOGLE_CLIENT_ID = "YOUR_ACTUAL_GOOGLE_CLIENT_ID"
+GOOGLE_CLIENT_ID = "426742786359-nkfokh3kescffdspaem32cjbiudg7q4v.apps.googleusercontent.com"
 
 [[d1_databases]]
 binding = "DB"
