@@ -13,31 +13,62 @@
     <header>
       <h1>JARVIS</h1>
       <span id="connection">AI not connected</span>
-      <button id="openSettings">Settings</button>
+      <button type="button" id="openSettings">Settings</button>
     </header>
-
     <section class="core" id="core" data-state="idle">
-      <div class="orb" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
+      <div class="orb" aria-hidden="true">
+        <i></i>
+        <i></i>
+        <i></i>
+        <b></b>
+      </div>
       <p id="stateText" role="status">Standing by</p>
     </section>
-
     <main id="chat" aria-live="polite"></main>
-
-    <form id="composer">
-      <button type="button" id="mic">Mic</button>
-      <input id="input" type="text" placeholder="Message JARVIS" autocomplete="off" aria-label="Message JARVIS">
-      <button type="submit">Send</button>
+    <form id="composer" autocomplete="off">
+      <div class="composer-box">
+        <input
+          id="input"
+          type="text"
+          placeholder="Message JARVIS..."
+          autocomplete="off"
+          aria-label="Message JARVIS"
+        >
+        <div class="composer-actions">
+          <button
+            type="button"
+            id="mic"
+            aria-label="Use microphone"
+            title="Speak to JARVIS"
+          >🎙</button>
+          <button
+            type="button"
+            id="clapButton"
+            aria-label="Clap button"
+            title="Clap"
+          >👏</button>
+          <button
+            type="submit"
+            id="sendButton"
+            aria-label="Send message"
+            title="Send"
+          >
+            ↑
+          </button>
+        </div>
+      </div>
     </form>
   </div>
-
   <dialog id="settings">
     <h2>Settings</h2>
-    <label><input type="checkbox" id="sirToggle"> Address me as Sir</label>
-    <button id="clearChat">Clear chat</button>
-    <p>Version 1.0: interface. Voice, weather and memory settings arrive in later stages.</p>
-    <button id="closeSettings">Done</button>
+    <label>
+      <input type="checkbox" id="sirToggle">
+      Address me as Sir
+    </label>
+    <button type="button" id="clearChat">Clear chat</button>
+    <p>JARVIS interface updated. Connected features depend on their individual setup.</p>
+    <button type="button" id="closeSettings">Done</button>
   </dialog>
-
-  <script src="app.js?v=2"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>
