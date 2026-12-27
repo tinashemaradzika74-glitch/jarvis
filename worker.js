@@ -237,13 +237,20 @@ export default {
     const model = env.GROQ_MODEL || 'openai/gpt-oss-120b';
 
     const payload = {
-      model,
-      messages: [
-        { role: 'system', content: system },
-        ...messages
-      ],
-      max_completion_tokens: 2048
-    };
+  model,
+  messages: [
+    { role: 'system', content: system },
+    ...messages
+  ],
+  max_completion_tokens: 2048
+};
+
+if (model.includes('gpt-oss')) {
+  payload.reasoning_effort = 'low';
+  payload.tools = [
+    { type: 'browser_search' }
+  ];
+}
 
     if (model.includes('gpt-oss')) {
       payload.reasoning_effort = 'low';
