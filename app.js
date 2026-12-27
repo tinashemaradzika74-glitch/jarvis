@@ -709,6 +709,124 @@ function toggleClapDetection() {
 }
 
 // ============================================
+// GMAIL INTEGRATION
+// ============================================
+
+async function connectGmail() {
+  try {
+    const response = await fetch(API_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + accessCode
+      },
+      body: JSON.stringify({
+        action: 'google_oauth_start'
+      })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok || !data.authUrl) {
+      throw new Error(data.error || 'Could not start Google sign-in.');
+    }
+
+    window.location.href = data.authUrl;
+
+  } catch (error) {
+    addMessage('jarvis', 'Gmail connection error: ' + error.message);
+  }
+}
+
+async function checkGmail() {
+  try {
+    addMessage('jarvis', 'Accessing your Gmail inbox...');
+
+    const response = await fetch(API_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + accessCode
+      },
+      body: JSON.stringify({
+        action: 'gmail_recent'
+      })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || 'Could not retrieve emails.');
+    }
+
+    if (!data.emails || data.emails.length === 0) {
+      addMessage('jarvis', 'Your inbox returned no recent messages.');
+      return;
+    }
+
+    addMessage(
+      'jarvis',
+      'Here are your five most recent emails:\n\n' +
+      data.emails.map((email, index) =>
+        `${index + 1}. ${email.subject || 'No subject'}\n` +
+        `From: ${email.from || 'Unknown'}\n` +
+        `Date: ${email.date || 'Unknown'}\n` +
+        `${email.snippet || ''}`
+      ).join('\n\n')
+    );
+
+  } catch (error) {
+    addMessage('jarvis', 'Gmail error: ' + error.message);
+  }
+}
+
+function setupGmailButtons() {
+  const container = $('openSettings')?.parentElement;
+
+  if (!container) return;
+
+  const connect = document.createElement('button');
+  connect.id = 'connectGmail';
+  connect.type = 'button';
+  connect.textContent = 'Connect Gmail';
+  connect.addEventListener('click', connectGmail);
+
+  const inbox = document.createElement('button');
+  inbox.id = 'checkGmail';
+  inbox.type = 'button';
+  inbox.textContent = 'Check Inbox';
+  inbox.addEventListener('click', checkGmail);
+
+  container.appendChild(connect);
+  container.appendChild(inbox);
+}
+
+function checkGmailCallback() {
+  const params = new URLSearchParams(window.location.search);
+  const status = params.get('gmail');
+
+  if (!status) return;
+
+  if (status === 'connected') {
+    addMessage(
+      'jarvis',
+      'Google authorisation completed. Gmail is connected.'
+    );
+  } else {
+    addMessage(
+      'jarvis',
+      'Gmail connection was unsuccessful. Please try again.'
+    );
+  }
+
+  window.history.replaceState(
+    {},
+    document.title,
+    window.location.pathname
+  );
+}
+
+// ============================================
 // SETTINGS
 // ============================================
 
