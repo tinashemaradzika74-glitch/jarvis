@@ -1,14 +1,18 @@
+
 'use strict';
 
 // ============================================
-// JARVIS V5.0
-// Groq AI + Conversation Memory + Weather
+// JARVIS V6.0
+// Groq AI + Conversation Memory
+// Weather + Web Search (Worker)
+// Gmail Reading + Replies
+// Google Calendar
+// Spotify + Snapchat shortcuts
+// Phone call confirmation
 // Speech + Double-Clap Activation
-// Gmail Reading + Gmail Replies
-// Speech Interruption Fix
 // ============================================
 
-const VERSION = '5.0';
+const VERSION = '6.0';
 const API_URL = 'https://jarvis-api.tinamaradzika.workers.dev';
 
 const $ = id => document.getElementById(id);
@@ -130,7 +134,6 @@ function addMessage(role, text) {
   if (!chat) return null;
 
   const message = document.createElement('div');
-
   message.className = 'msg ' + role;
   message.textContent = text;
 
@@ -144,14 +147,27 @@ function addPlayButton(text, messageElement) {
   if (!messageElement) return;
 
   const button = document.createElement('button');
-
   button.type = 'button';
   button.textContent = '▶ Play response';
-
   button.addEventListener('click', () => speak(text));
 
   messageElement.appendChild(document.createElement('br'));
   messageElement.appendChild(button);
+}
+
+function addActionLink(label, url, messageElement) {
+  if (!messageElement) return;
+
+  const link = document.createElement('a');
+  link.textContent = label;
+  link.href = url;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.style.display = 'inline-block';
+  link.style.margin = '8px 8px 4px 0';
+
+  messageElement.appendChild(document.createElement('br'));
+  messageElement.appendChild(link);
 }
 
 // ============================================
@@ -172,9 +188,7 @@ function stopSpeaking(fromTyping = false) {
     speechSynthesis.cancel();
   }
 
-  if (!busy) {
-    setState('idle');
-  }
+  if (!busy) setState('idle');
 }
 
 function speak(text) {
@@ -198,24 +212,16 @@ function speak(text) {
     utterance.pitch = 0.9;
 
     utterance.onstart = () => {
-      if (generation === speechGeneration) {
-        setState('speaking');
-      }
+      if (generation === speechGeneration) setState('speaking');
     };
 
     utterance.onend = () => {
-      if (generation === speechGeneration) {
-        setState('idle');
-      }
-
+      if (generation === speechGeneration) setState('idle');
       resolve();
     };
 
     utterance.onerror = () => {
-      if (generation === speechGeneration) {
-        setState('idle');
-      }
-
+      if (generation === speechGeneration) setState('idle');
       resolve();
     };
 
@@ -224,32 +230,19 @@ function speak(text) {
 }
 
 // ============================================
-// LOAD SAVED CONVERSATIONS
+// SAVED CONVERSATIONS
 // ============================================
 
 async function loadSavedConversations() {
   if (!accessCode) return;
 
   try {
-    const data = await apiRequest({
-      action: 'list_conversations'
-    });
-
+    const data = await apiRequest({ action: 'list_conversations' });
     savedConversations = data.conversations || [];
-
-    console.log(
-      'Loaded saved conversations:',
-      savedConversations.length
-    );
-
   } catch (error) {
     console.error('Memory error:', error);
   }
 }
-
-// ============================================
-// OPEN SAVED CONVERSATION
-// ============================================
 
 async function openSavedConversation(id) {
   if (!accessCode || !id) return;
@@ -261,7 +254,6 @@ async function openSavedConversation(id) {
     });
 
     const messages = data.messages || [];
-
     conversation = [];
 
     const chat = $('chat');
@@ -269,10 +261,7 @@ async function openSavedConversation(id) {
 
     currentConversationId = id;
 
-    localStorage.setItem(
-      'jarvis-current-conversation',
-      id
-    );
+    localStorage.setItem('jarvis-current-conversation', id);
 
     messages.forEach(message => {
       conversation.push({
@@ -301,32 +290,21 @@ async function openSavedConversation(id) {
 async function checkConnection() {
   const connection = $('connection');
 
-  if (connection) {
-    connection.textContent = 'Connecting...';
-  }
+  if (connection) connection.textContent = 'Connecting...';
 
   try {
     const response = await fetch(API_URL);
 
-    if (!response.ok) {
-      throw new Error('Server unavailable');
-    }
+    if (!response.ok) throw new Error('Server unavailable');
 
     const data = await response.json();
 
-    if (!data.ok) {
-      throw new Error('Health check failed');
-    }
+    if (!data.ok) throw new Error('Health check failed');
 
-    if (connection) {
-      connection.textContent = 'AI connected';
-    }
+    if (connection) connection.textContent = 'AI connected';
 
   } catch (error) {
-    if (connection) {
-      connection.textContent = 'AI connection error';
-    }
-
+    if (connection) connection.textContent = 'AI connection error';
     console.error(error);
   }
 }
@@ -356,9 +334,7 @@ async function getWeather() {
 
           const response = await fetch(url);
 
-          if (!response.ok) {
-            throw new Error('Weather unavailable');
-          }
+          if (!response.ok) throw new Error('Weather unavailable');
 
           const data = await response.json();
           const weather = data.current;
@@ -391,12 +367,9 @@ async function getWeather() {
             'The current weather is ' +
             weather.temperature_2m + '°C with ' +
             (conditions[weather.weather_code] || 'unknown conditions') +
-            '. It feels like ' +
-            weather.apparent_temperature +
-            '°C. Humidity is ' +
-            weather.relative_humidity_2m +
-            '%. Wind speed is ' +
-            weather.wind_speed_10m + ' km/h.'
+            '. It feels like ' + weather.apparent_temperature +
+            '°C. Humidity is ' + weather.relative_humidity_2m +
+            '%. Wind speed is ' + weather.wind_speed_10m + ' km/h.'
           );
 
         } catch (error) {
@@ -431,9 +404,7 @@ async function startGmailReply() {
   try {
     addMessage('jarvis', 'Finding your recent emails...');
 
-    const data = await apiRequest({
-      action: 'gmail_recent'
-    });
+    const data = await apiRequest({ action: 'gmail_recent' });
 
     if (!data.emails || data.emails.length === 0) {
       return 'I could not find any recent emails to reply to.';
@@ -453,15 +424,11 @@ async function startGmailReply() {
 
   } catch (error) {
     resetGmailReply();
-
     return 'I could not load your emails: ' + error.message;
   }
 }
 
 async function handleGmailReplyStep(text) {
-
-  // STEP 1: Choose an email
-
   if (gmailReplyFlow.step === 'choose') {
     const number = Number(text.trim());
 
@@ -477,7 +444,6 @@ async function handleGmailReplyStep(text) {
 
     if (!email.id && !email.messageId) {
       resetGmailReply();
-
       return 'I could not identify that email. Please reconnect Gmail and try again.';
     }
 
@@ -485,60 +451,47 @@ async function handleGmailReplyStep(text) {
     gmailReplyFlow.step = 'draft';
 
     return (
-      'Selected: ' +
-      (email.subject || 'No subject') +
+      'Selected: ' + (email.subject || 'No subject') +
       '\n\nWhat would you like your reply to say?'
     );
   }
 
-  // STEP 2: Receive reply text
-
   if (gmailReplyFlow.step === 'draft') {
     if (/^(cancel|stop|never mind)$/i.test(text.trim())) {
       resetGmailReply();
-
       return 'Gmail reply cancelled.';
     }
 
     const email = gmailReplyFlow.selectedEmail;
-
     const messageId = email.id || email.messageId;
 
     if (!messageId) {
       resetGmailReply();
-
       return 'The original email ID is missing.';
     }
 
-    gmailReplyFlow.step = 'sending';
-    gmailReplyFlow.draft = text.trim();
-
     const approved = confirm(
       'JARVIS is ready to send this reply:\n\n' +
-      text.trim() +
-      '\n\nSend this reply?'
+      text.trim() + '\n\nSend this reply?'
     );
 
     if (!approved) {
       resetGmailReply();
-
       return 'The reply was not sent.';
     }
 
     try {
       await apiRequest({
         action: 'gmail_reply',
-        messageId: messageId,
+        messageId,
         text: text.trim()
       });
 
       resetGmailReply();
-
       return 'Your Gmail reply has been sent successfully.';
 
     } catch (error) {
       resetGmailReply();
-
       return 'I could not send the reply: ' + error.message;
     }
   }
@@ -552,11 +505,7 @@ async function handleGmailReplyStep(text) {
 
 async function getRecentEmails() {
   try {
-    addMessage('jarvis', 'Checking your Gmail inbox...');
-
-    const data = await apiRequest({
-      action: 'gmail_recent'
-    });
+    const data = await apiRequest({ action: 'gmail_recent' });
 
     if (!data.emails || data.emails.length === 0) {
       return 'I could not find any recent emails.';
@@ -578,44 +527,288 @@ async function getRecentEmails() {
 }
 
 // ============================================
+// GOOGLE CALENDAR
+// ============================================
+
+let calendarFlow = {
+  step: null,
+  title: null
+};
+
+function resetCalendarFlow() {
+  calendarFlow = { step: null, title: null };
+}
+
+function formatCalendarDate(value) {
+  if (!value) return 'Time not specified';
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return String(value);
+
+  return date.toLocaleString('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+}
+
+async function getCalendarEvents() {
+  try {
+    const data = await apiRequest({
+      action: 'calendar_upcoming'
+    });
+
+    const events = data.events || [];
+
+    if (!events.length) {
+      return 'Your Google Calendar is connected, but I could not find any upcoming events in the next 30 days.';
+    }
+
+    return (
+      'Here are your upcoming Google Calendar events:\n\n' +
+      events.slice(0, 15).map((event, index) =>
+        `${index + 1}. ${event.summary || 'Untitled event'}\n` +
+        `Start: ${formatCalendarDate(event.start)}\n` +
+        `End: ${formatCalendarDate(event.end)}` +
+        (event.location ? `\nLocation: ${event.location}` : '')
+      ).join('\n\n')
+    );
+
+  } catch (error) {
+    return 'I could not access Google Calendar: ' + error.message +
+      '\n\nCheck that Google is connected and Calendar permission was approved.';
+  }
+}
+
+function parseLocalDateTime(text) {
+  // Expected format: YYYY-MM-DD HH:MM
+  const match = text.trim().match(
+    /^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})$/
+  );
+
+  if (!match) return null;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]) - 1;
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+
+  const date = new Date(year, month, day, hour, minute);
+
+  if (
+    date.getFullYear() !== year ||
+    date.getMonth() !== month ||
+    date.getDate() !== day ||
+    date.getHours() !== hour ||
+    date.getMinutes() !== minute
+  ) {
+    return null;
+  }
+
+  return date;
+}
+
+async function handleCalendarFlow(text) {
+  if (calendarFlow.step === 'title') {
+    if (/^(cancel|stop|never mind)$/i.test(text.trim())) {
+      resetCalendarFlow();
+      return 'Calendar event creation cancelled.';
+    }
+
+    calendarFlow.title = text.trim();
+    calendarFlow.step = 'datetime';
+
+    return (
+      'When should I schedule "' + calendarFlow.title + '"?\n\n' +
+      'Enter the date and time in this format:\n' +
+      '2027-01-05 14:30\n\n' +
+      'This uses your iPhone local time.'
+    );
+  }
+
+  if (calendarFlow.step === 'datetime') {
+    if (/^(cancel|stop|never mind)$/i.test(text.trim())) {
+      resetCalendarFlow();
+      return 'Calendar event creation cancelled.';
+    }
+
+    const start = parseLocalDateTime(text);
+
+    if (!start) {
+      return 'I could not understand that date. Please use YYYY-MM-DD HH:MM, for example 2027-01-05 14:30.';
+    }
+
+    if (start.getTime() <= Date.now()) {
+      return 'That time is in the past. Please enter a future date and time.';
+    }
+
+    const end = new Date(start.getTime() + 60 * 60 * 1000);
+
+    const approved = confirm(
+      'Create this Google Calendar event?\n\n' +
+      'Title: ' + calendarFlow.title + '\n' +
+      'Start: ' + formatCalendarDate(start.toISOString()) + '\n' +
+      'End: ' + formatCalendarDate(end.toISOString()) +
+      '\n\nThe event will be one hour long.'
+    );
+
+    if (!approved) {
+      resetCalendarFlow();
+      return 'The calendar event was not created.';
+    }
+
+    try {
+      await apiRequest({
+        action: 'calendar_create',
+        title: calendarFlow.title,
+        start: start.toISOString(),
+        end: end.toISOString()
+      });
+
+      resetCalendarFlow();
+      return 'Your event has been added to Google Calendar successfully.';
+
+    } catch (error) {
+      resetCalendarFlow();
+      return 'I could not create the calendar event: ' + error.message;
+    }
+  }
+
+  return null;
+}
+
+function startCalendarCreation() {
+  calendarFlow = {
+    step: 'title',
+    title: null
+  };
+
+  return 'What should I call the calendar event? You can say cancel at any time.';
+}
+
+// ============================================
+// SPOTIFY
+// ============================================
+
+function spotifySearch(text) {
+  const query = text
+    .replace(/\b(search|find|look for|play|open|on|spotify|song|music|artist)\b/gi, '')
+    .trim();
+
+  if (!query) {
+    return {
+      reply: 'Opening Spotify. You can search for music in the app.',
+      url: 'https://open.spotify.com/'
+    };
+  }
+
+  return {
+    reply: 'I found the Spotify search page for ' + query +
+      '. Open it to choose what you want to listen to.',
+    url: 'https://open.spotify.com/search/' + encodeURIComponent(query)
+  };
+}
+
+// ============================================
+// SNAPCHAT
+// ============================================
+
+function openSnapchat() {
+  return {
+    reply: 'You can open Snapchat using the link below.',
+    url: 'https://www.snapchat.com/'
+  };
+}
+
+// ============================================
+// PHONE CALLS
+// ============================================
+
+let phoneFlow = {
+  step: null,
+  number: null
+};
+
+function resetPhoneFlow() {
+  phoneFlow = { step: null, number: null };
+}
+
+async function handlePhoneFlow(text) {
+  if (phoneFlow.step === 'number') {
+    if (/^(cancel|stop|never mind)$/i.test(text.trim())) {
+      resetPhoneFlow();
+      return { reply: 'The call was cancelled.' };
+    }
+
+    const number = text.trim().replace(/[^\d+]/g, '');
+
+    if (!/^\+?\d{7,15}$/.test(number)) {
+      return {
+        reply: 'Please enter a valid phone number, including the country code if needed, or say cancel.'
+      };
+    }
+
+    phoneFlow.number = number;
+    phoneFlow.step = 'confirm';
+
+    return {
+      reply: 'You entered ' + number +
+        '. Confirm that you want to open the iPhone call screen.',
+      confirmCall: true
+    };
+  }
+
+  return null;
+}
+
+// ============================================
 // LOCAL COMMANDS
 // ============================================
 
 async function handleLocalCommand(text) {
+  const clean = text.trim();
 
-  // Continue an active Gmail reply
+  // Continue active workflows
 
   if (gmailReplyFlow.step) {
-    if (/^(cancel|stop|never mind)$/i.test(text.trim())) {
+    if (/^(cancel|stop|never mind)$/i.test(clean)) {
       resetGmailReply();
-
       return 'Gmail reply cancelled.';
     }
 
-    return await handleGmailReplyStep(text);
+    return await handleGmailReplyStep(clean);
   }
 
-  // Start a Gmail reply
+  if (calendarFlow.step) {
+    return await handleCalendarFlow(clean);
+  }
+
+  if (phoneFlow.step === 'number') {
+    return await handlePhoneFlow(clean);
+  }
+
+  // Gmail reply
 
   const replyRequest =
-    /\b(reply|respond|send a reply|write back)\b/i.test(text) &&
-    /\b(email|emails|gmail|inbox|mail|message|messages)\b/i.test(text);
+    /\b(reply|respond|send a reply|write back)\b/i.test(clean) &&
+    /\b(email|emails|gmail|inbox|mail|message|messages)\b/i.test(clean);
 
-  if (replyRequest) {
-    return await startGmailReply();
-  }
+  if (replyRequest) return await startGmailReply();
 
   // Gmail reading
 
   const gmailRequest =
-    /\b(email|emails|gmail|inbox|mail|message|messages|verification|verify|confirmation)\b/i.test(text) &&
-    /\b(check|read|show|find|look|search|see|received|arrived|got|have|any|new|whether|if)\b/i.test(text);
+    /\b(email|emails|gmail|inbox|mail|message|messages|verification|verify|confirmation)\b/i.test(clean) &&
+    /\b(check|read|show|find|look|search|see|received|arrived|got|have|any|new|whether|if)\b/i.test(clean);
 
   if (gmailRequest) {
     try {
-      const data = await apiRequest({
-        action: 'gmail_recent'
-      });
+      const data = await apiRequest({ action: 'gmail_recent' });
 
       if (!data.emails || data.emails.length === 0) {
         return 'I could not find any recent emails.';
@@ -627,9 +820,9 @@ async function handleLocalCommand(text) {
         )
       );
 
-      if (/\b(verification|verify|confirmation|confirm)\b/i.test(text)) {
+      if (/\b(verification|verify|confirmation|confirm)\b/i.test(clean)) {
         if (!matches.length) {
-          return 'I checked your five most recent emails but found no obvious verification or confirmation email.';
+          return 'I checked your recent emails but found no obvious verification or confirmation email.';
         }
 
         return (
@@ -657,15 +850,59 @@ async function handleLocalCommand(text) {
     }
   }
 
+  // Google Calendar: view events
+
+  if (
+    /\b(calendar|schedule|appointments|upcoming events)\b/i.test(clean) &&
+    /\b(check|show|read|view|what|list|upcoming|next|my|see)\b/i.test(clean)
+  ) {
+    return await getCalendarEvents();
+  }
+
+  // Google Calendar: create event
+
+  if (
+    /\b(create|add|make|schedule|book)\b/i.test(clean) &&
+    /\b(calendar|event|appointment|meeting|reminder)\b/i.test(clean)
+  ) {
+    return startCalendarCreation();
+  }
+
+  // Spotify
+
+  if (/\bspotify\b/i.test(clean)) {
+    const result = spotifySearch(clean);
+    return result;
+  }
+
+  // Snapchat
+
+  if (/\bsnapchat\b/i.test(clean)) {
+    return openSnapchat();
+  }
+
+  // Phone call
+
+  if (
+    /\b(call|phone|ring)\b/i.test(clean) &&
+    !/\b(calendar|meeting|video call)\b/i.test(clean)
+  ) {
+    phoneFlow = { step: 'number', number: null };
+
+    return {
+      reply: 'What phone number would you like to call? I will ask you to confirm before opening the call screen.'
+    };
+  }
+
   // Weather
 
-  if (/\b(weather|temperature|forecast|raining|snowing)\b/i.test(text)) {
+  if (/\b(weather|temperature|forecast|raining|snowing)\b/i.test(clean)) {
     return await getWeather();
   }
 
   // Time
 
-  if (/\b(what time|current time|time is it)\b/i.test(text)) {
+  if (/\b(what time|current time|time is it)\b/i.test(clean)) {
     return 'The current time is ' +
       new Date().toLocaleTimeString('en-GB', {
         hour: '2-digit',
@@ -675,7 +912,7 @@ async function handleLocalCommand(text) {
 
   // Date
 
-  if (/\b(what date|today's date|what day is it)\b/i.test(text)) {
+  if (/\b(what date|today's date|what day is it)\b/i.test(clean)) {
     return 'Today is ' +
       new Date().toLocaleDateString('en-GB', {
         weekday: 'long',
@@ -715,10 +952,7 @@ async function getReply(text) {
 
     try {
       const data = await response.json();
-
-      if (data.error) {
-        errorMessage = data.error;
-      }
+      if (data.error) errorMessage = data.error;
     } catch (error) {}
 
     throw new Error(errorMessage);
@@ -760,12 +994,9 @@ async function sendMessage() {
   if (!input || busy) return;
 
   const text = input.value.trim();
-
   if (!text) return;
 
   input.value = '';
-
-  // A new message allows a new response to speak.
   speechInterrupted = false;
 
   addMessage('user', text);
@@ -777,13 +1008,50 @@ async function sendMessage() {
   try {
     const localReply = await handleLocalCommand(text);
 
-    const reply = localReply !== null
-      ? localReply
-      : await getReply(text);
+    let reply;
+    let action = null;
+
+    if (localReply !== null) {
+      if (typeof localReply === 'object' && localReply.reply) {
+        reply = localReply.reply;
+        action = localReply;
+      } else {
+        reply = localReply;
+      }
+    } else {
+      reply = await getReply(text);
+    }
 
     remember('assistant', reply);
 
     const messageElement = addMessage('jarvis', reply);
+
+    if (action?.url) {
+      addActionLink('Open', action.url, messageElement);
+    }
+
+    if (action?.confirmCall) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = 'Confirm and open call screen';
+
+      button.addEventListener('click', () => {
+        const number = phoneFlow.number;
+
+        if (!number) return;
+
+        const approved = confirm('Open the iPhone call screen for ' + number + '?');
+
+        if (approved) {
+          window.location.href = 'tel:' + number;
+        }
+
+        resetPhoneFlow();
+      });
+
+      messageElement?.appendChild(document.createElement('br'));
+      messageElement?.appendChild(button);
+    }
 
     if (
       settings.autoSpeak &&
@@ -791,7 +1059,6 @@ async function sendMessage() {
       !speechInterrupted
     ) {
       addPlayButton(reply, messageElement);
-
       await speak(reply);
     } else {
       setState('idle');
@@ -826,11 +1093,7 @@ function startListening() {
     window.webkitSpeechRecognition;
 
   if (!SpeechRecognition) {
-    addMessage(
-      'jarvis',
-      'Voice recognition is not supported in this browser.'
-    );
-
+    addMessage('jarvis', 'Voice recognition is not supported in this browser.');
     return;
   }
 
@@ -842,7 +1105,6 @@ function startListening() {
   stopSpeaking();
 
   recognition = new SpeechRecognition();
-
   recognition.lang = 'en-GB';
   recognition.continuous = false;
   recognition.interimResults = true;
@@ -866,10 +1128,7 @@ function startListening() {
     }
 
     const input = $('input');
-
-    if (input) {
-      input.value = result;
-    }
+    if (input) input.value = result;
   };
 
   recognition.onerror = event => {
@@ -912,15 +1171,11 @@ let clapAnimation = null;
 
 function updateClapButton() {
   const button = $('clapButton');
-
   if (!button) return;
 
   button.textContent = clapDetectorActive ? '👏 On' : '👏';
 
-  button.setAttribute(
-    'aria-pressed',
-    String(clapDetectorActive)
-  );
+  button.setAttribute('aria-pressed', String(clapDetectorActive));
 
   button.title = clapDetectorActive
     ? 'Double-clap detection is enabled'
@@ -950,18 +1205,12 @@ function stopClapDetection() {
 
 async function startClapDetection() {
   if (!navigator.mediaDevices?.getUserMedia) {
-    addMessage(
-      'jarvis',
-      'Microphone access is unavailable in this browser.'
-    );
-
+    addMessage('jarvis', 'Microphone access is unavailable in this browser.');
     return;
   }
 
   try {
-    clapStream = await navigator.mediaDevices.getUserMedia({
-      audio: true
-    });
+    clapStream = await navigator.mediaDevices.getUserMedia({ audio: true });
 
     const AudioContext =
       window.AudioContext || window.webkitAudioContext;
@@ -971,16 +1220,12 @@ async function startClapDetection() {
     }
 
     clapAudioContext = new AudioContext();
-
     await clapAudioContext.resume();
 
-    const source =
-      clapAudioContext.createMediaStreamSource(clapStream);
-
+    const source = clapAudioContext.createMediaStreamSource(clapStream);
     const analyser = clapAudioContext.createAnalyser();
 
     analyser.fftSize = 2048;
-
     source.connect(analyser);
 
     const data = new Uint8Array(analyser.fftSize);
@@ -998,10 +1243,7 @@ async function startClapDetection() {
       let peak = 0;
 
       for (let i = 0; i < data.length; i++) {
-        peak = Math.max(
-          peak,
-          Math.abs(data[i] - 128) / 128
-        );
+        peak = Math.max(peak, Math.abs(data[i] - 128) / 128);
       }
 
       const now = Date.now();
@@ -1010,10 +1252,7 @@ async function startClapDetection() {
         if (lastClapTime && now - lastClapTime < 900) {
           stopClapDetection();
 
-          setTimeout(() => {
-            startListening();
-          }, 350);
-
+          setTimeout(() => startListening(), 350);
           return;
         }
 
@@ -1046,10 +1285,10 @@ function toggleClapDetection() {
 }
 
 // ============================================
-// GMAIL CONNECTION
+// GOOGLE CONNECTION
 // ============================================
 
-async function connectGmail() {
+async function connectGoogle() {
   try {
     const data = await apiRequest({
       action: 'google_oauth_start'
@@ -1062,11 +1301,13 @@ async function connectGmail() {
     window.location.href = data.authUrl;
 
   } catch (error) {
-    addMessage(
-      'jarvis',
-      'Gmail connection error: ' + error.message
-    );
+    addMessage('jarvis', 'Google connection error: ' + error.message);
   }
+}
+
+// Keep the old function name working
+async function connectGmail() {
+  return connectGoogle();
 }
 
 // ============================================
@@ -1077,51 +1318,55 @@ async function checkGmail() {
   addMessage('jarvis', 'Accessing your Gmail inbox...');
 
   const reply = await getRecentEmails();
-
   addMessage('jarvis', reply);
 }
 
 // ============================================
-// GMAIL SETTINGS BUTTONS
+// GOOGLE SETTINGS BUTTONS
 // ============================================
 
-function setupGmailButtons() {
-  if ($('connectGmail') || $('checkGmail')) return;
-
+function setupGoogleButtons() {
   const dialog = $('settings');
 
-  if (!dialog) {
-    console.error('JARVIS settings dialog was not found.');
-    return;
+  if (!dialog) return;
+
+  if (!$('connectGmail')) {
+    const connect = document.createElement('button');
+    connect.id = 'connectGmail';
+    connect.type = 'button';
+    connect.textContent = 'Connect / Reconnect Google';
+    connect.addEventListener('click', connectGoogle);
+    dialog.appendChild(connect);
   }
 
-  const connect = document.createElement('button');
+  if (!$('checkGmail')) {
+    const inbox = document.createElement('button');
+    inbox.id = 'checkGmail';
+    inbox.type = 'button';
+    inbox.textContent = 'Check Gmail Inbox';
+    inbox.addEventListener('click', checkGmail);
+    dialog.appendChild(inbox);
+  }
 
-  connect.id = 'connectGmail';
-  connect.type = 'button';
-  connect.textContent = 'Connect Gmail';
-
-  connect.addEventListener('click', connectGmail);
-
-  const inbox = document.createElement('button');
-
-  inbox.id = 'checkGmail';
-  inbox.type = 'button';
-  inbox.textContent = 'Check Inbox';
-
-  inbox.addEventListener('click', checkGmail);
-
-  dialog.appendChild(connect);
-  dialog.appendChild(inbox);
+  if (!$('checkCalendar')) {
+    const calendar = document.createElement('button');
+    calendar.id = 'checkCalendar';
+    calendar.type = 'button';
+    calendar.textContent = 'Check Google Calendar';
+    calendar.addEventListener('click', async () => {
+      const reply = await getCalendarEvents();
+      addMessage('jarvis', reply);
+    });
+    dialog.appendChild(calendar);
+  }
 }
 
 // ============================================
-// GMAIL CALLBACK
+// GOOGLE CALLBACK
 // ============================================
 
-function checkGmailCallback() {
+function checkGoogleCallback() {
   const params = new URLSearchParams(window.location.search);
-
   const status = params.get('gmail');
 
   if (!status) return;
@@ -1129,13 +1374,10 @@ function checkGmailCallback() {
   if (status === 'connected') {
     addMessage(
       'jarvis',
-      'Google authorisation completed. Gmail is connected.'
+      'Google authorisation completed. Gmail and any approved Calendar permissions are ready to use.'
     );
   } else {
-    addMessage(
-      'jarvis',
-      'Gmail connection was unsuccessful. Please try again.'
-    );
+    addMessage('jarvis', 'Google connection was unsuccessful. Please try again.');
   }
 
   window.history.replaceState(
@@ -1173,27 +1415,21 @@ function setupSettings() {
   $('clearChat')?.addEventListener('click', () => {
     const chat = $('chat');
 
-    if (chat) {
-      chat.innerHTML = '';
-    }
+    if (chat) chat.innerHTML = '';
 
     conversation = [];
-
     currentConversationId = null;
 
     localStorage.removeItem('jarvis-current-conversation');
 
     resetGmailReply();
+    resetCalendarFlow();
+    resetPhoneFlow();
     stopSpeaking();
 
-    if (listening && recognition) {
-      recognition.stop();
-    }
+    if (listening && recognition) recognition.stop();
 
-    addMessage(
-      'jarvis',
-      'Conversation cleared. How may I assist you?'
-    );
+    addMessage('jarvis', 'Conversation cleared. How may I assist you?');
   });
 }
 
@@ -1247,7 +1483,6 @@ function setupControls() {
   });
 
   mic?.addEventListener('click', startListening);
-
   clapButton?.addEventListener('click', toggleClapDetection);
 
   if (input) {
@@ -1258,34 +1493,23 @@ function setupControls() {
       }
     });
 
-    // Stop JARVIS speaking as soon as the user interacts
-    // with the text input.
-
-    input.addEventListener('focus', () => {
-      stopSpeaking(true);
-    });
-
-    input.addEventListener('pointerdown', () => {
-      stopSpeaking(true);
-    });
-
-    input.addEventListener('input', () => {
-      stopSpeaking(true);
-    });
+    input.addEventListener('focus', () => stopSpeaking(true));
+    input.addEventListener('pointerdown', () => stopSpeaking(true));
+    input.addEventListener('input', () => stopSpeaking(true));
   }
 
-  const historyButton = document.createElement('button');
+  if (!$('historyButton')) {
+    const historyButton = document.createElement('button');
 
-  historyButton.id = 'historyButton';
-  historyButton.type = 'button';
-  historyButton.textContent = 'History';
+    historyButton.id = 'historyButton';
+    historyButton.type = 'button';
+    historyButton.textContent = 'History';
+    historyButton.addEventListener('click', showHistory);
 
-  historyButton.addEventListener('click', showHistory);
+    $('openSettings')?.parentElement?.appendChild(historyButton);
+  }
 
-  $('openSettings')?.parentElement?.appendChild(historyButton);
-
-  setupGmailButtons();
-
+  setupGoogleButtons();
   updateClapButton();
 }
 
@@ -1298,7 +1522,7 @@ async function initialiseJarvis() {
 
   setupControls();
   setupSettings();
-  checkGmailCallback();
+  checkGoogleCallback();
 
   setState('idle');
 
