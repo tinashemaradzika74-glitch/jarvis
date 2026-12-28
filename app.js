@@ -1,15 +1,14 @@
-
-
 'use strict';
 
 // ============================================
-// JARVIS V4.0
+// JARVIS V5.0
 // Groq AI + Conversation Memory + Weather
 // Speech + Double-Clap Activation
-// ChatGPT-style Interface
+// Gmail Reading + Gmail Replies
+// Speech Interruption Fix
 // ============================================
 
-const VERSION = '4.0';
+const VERSION = '5.0';
 const API_URL = 'https://jarvis-api.tinamaradzika.workers.dev';
 
 const $ = id => document.getElementById(id);
@@ -59,8 +58,36 @@ if (!accessCode) {
   }
 }
 
-// Keep access codes and API keys private.
-// Never put them in GitHub source code.
+// ============================================
+// API REQUEST
+// ============================================
+
+async function apiRequest(payload) {
+  if (!accessCode) {
+    throw new Error('JARVIS access code is missing.');
+  }
+
+  const response = await fetch(API_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer ' + accessCode
+    },
+    body: JSON.stringify(payload)
+  });
+
+  let data = {};
+
+  try {
+    data = await response.json();
+  } catch (error) {}
+
+  if (!response.ok) {
+    throw new Error(data.error || 'Server error: ' + response.status);
+  }
+
+  return data;
+}
 
 // ============================================
 // CONVERSATION MEMORY
@@ -128,15 +155,72 @@ function addPlayButton(text, messageElement) {
 }
 
 // ============================================
-// STOP SPEAKING
+// SPEECH CONTROL
 // ============================================
 
-function stopSpeaking() {
+let speechGeneration = 0;
+let speechInterrupted = false;
+
+function stopSpeaking(fromTyping = false) {
+  speechGeneration++;
+
+  if (fromTyping) {
+    speechInterrupted = true;
+  }
+
   if ('speechSynthesis' in window) {
     speechSynthesis.cancel();
   }
 
-  setState('idle');
+  if (!busy) {
+    setState('idle');
+  }
+}
+
+function speak(text) {
+  if (
+    !settings.voiceEnabled ||
+    !('speechSynthesis' in window) ||
+    speechInterrupted
+  ) {
+    return Promise.resolve();
+  }
+
+  speechSynthesis.cancel();
+
+  const generation = ++speechGeneration;
+
+  return new Promise(resolve => {
+    const utterance = new SpeechSynthesisUtterance(text);
+
+    utterance.lang = 'en-GB';
+    utterance.rate = 1.05;
+    utterance.pitch = 0.9;
+
+    utterance.onstart = () => {
+      if (generation === speechGeneration) {
+        setState('speaking');
+      }
+    };
+
+    utterance.onend = () => {
+      if (generation === speechGeneration) {
+        setState('idle');
+      }
+
+      resolve();
+    };
+
+    utterance.onerror = () => {
+      if (generation === speechGeneration) {
+        setState('idle');
+      }
+
+      resolve();
+    };
+
+    speechSynthesis.speak(utterance);
+  });
 }
 
 // ============================================
@@ -147,23 +231,16 @@ async function loadSavedConversations() {
   if (!accessCode) return;
 
   try {
-    const response = await fetch(API_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + accessCode
-      },
-      body: JSON.stringify({
-        action: 'list_conversations'
-      })
+    const data = await apiRequest({
+      action: 'list_conversations'
     });
 
-    if (!response.ok) throw new Error('Could not load conversations.');
-
-    const data = await response.json();
     savedConversations = data.conversations || [];
 
-    console.log('Loaded saved conversations:', savedConversations.length);
+    console.log(
+      'Loaded saved conversations:',
+      savedConversations.length
+    );
 
   } catch (error) {
     console.error('Memory error:', error);
@@ -178,29 +255,24 @@ async function openSavedConversation(id) {
   if (!accessCode || !id) return;
 
   try {
-    const response = await fetch(API_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + accessCode
-      },
-      body: JSON.stringify({
-        action: 'get_conversation',
-        conversationId: id
-      })
+    const data = await apiRequest({
+      action: 'get_conversation',
+      conversationId: id
     });
 
-    if (!response.ok) throw new Error('Could not open conversation.');
-
-    const data = await response.json();
     const messages = data.messages || [];
 
     conversation = [];
-    $('chat').innerHTML = '';
+
+    const chat = $('chat');
+    if (chat) chat.innerHTML = '';
 
     currentConversationId = id;
 
-    localStorage.setItem('jarvis-current-conversation', id);
+    localStorage.setItem(
+      'jarvis-current-conversation',
+      id
+    );
 
     messages.forEach(message => {
       conversation.push({
@@ -229,21 +301,32 @@ async function openSavedConversation(id) {
 async function checkConnection() {
   const connection = $('connection');
 
-  if (connection) connection.textContent = 'Connecting...';
+  if (connection) {
+    connection.textContent = 'Connecting...';
+  }
 
   try {
     const response = await fetch(API_URL);
 
-    if (!response.ok) throw new Error('Server unavailable');
+    if (!response.ok) {
+      throw new Error('Server unavailable');
+    }
 
     const data = await response.json();
 
-    if (!data.ok) throw new Error('Health check failed');
+    if (!data.ok) {
+      throw new Error('Health check failed');
+    }
 
-    if (connection) connection.textContent = 'AI connected';
+    if (connection) {
+      connection.textContent = 'AI connected';
+    }
 
   } catch (error) {
-    if (connection) connection.textContent = 'AI connection error';
+    if (connection) {
+      connection.textContent = 'AI connection error';
+    }
+
     console.error(error);
   }
 }
@@ -273,7 +356,9 @@ async function getWeather() {
 
           const response = await fetch(url);
 
-          if (!response.ok) throw new Error('Weather unavailable');
+          if (!response.ok) {
+            throw new Error('Weather unavailable');
+          }
 
           const data = await response.json();
           const weather = data.current;
@@ -306,7 +391,8 @@ async function getWeather() {
             'The current weather is ' +
             weather.temperature_2m + '°C with ' +
             (conditions[weather.weather_code] || 'unknown conditions') +
-            '. It feels like ' + weather.apparent_temperature +
+            '. It feels like ' +
+            weather.apparent_temperature +
             '°C. Humidity is ' +
             weather.relative_humidity_2m +
             '%. Wind speed is ' +
@@ -324,37 +410,212 @@ async function getWeather() {
 }
 
 // ============================================
+// GMAIL REPLY WORKFLOW
+// ============================================
+
+let gmailReplyFlow = {
+  step: null,
+  emails: [],
+  selectedEmail: null
+};
+
+function resetGmailReply() {
+  gmailReplyFlow = {
+    step: null,
+    emails: [],
+    selectedEmail: null
+  };
+}
+
+async function startGmailReply() {
+  try {
+    addMessage('jarvis', 'Finding your recent emails...');
+
+    const data = await apiRequest({
+      action: 'gmail_recent'
+    });
+
+    if (!data.emails || data.emails.length === 0) {
+      return 'I could not find any recent emails to reply to.';
+    }
+
+    gmailReplyFlow.emails = data.emails;
+    gmailReplyFlow.step = 'choose';
+
+    return (
+      'Which email would you like to reply to?\n\n' +
+      data.emails.map((email, index) =>
+        `${index + 1}. ${email.subject || 'No subject'}\n` +
+        `From: ${email.from || 'Unknown'}`
+      ).join('\n\n') +
+      '\n\nEnter the number of the email.'
+    );
+
+  } catch (error) {
+    resetGmailReply();
+
+    return 'I could not load your emails: ' + error.message;
+  }
+}
+
+async function handleGmailReplyStep(text) {
+
+  // STEP 1: Choose an email
+
+  if (gmailReplyFlow.step === 'choose') {
+    const number = Number(text.trim());
+
+    if (
+      !Number.isInteger(number) ||
+      number < 1 ||
+      number > gmailReplyFlow.emails.length
+    ) {
+      return 'Please enter a valid email number, or say cancel.';
+    }
+
+    const email = gmailReplyFlow.emails[number - 1];
+
+    if (!email.id && !email.messageId) {
+      resetGmailReply();
+
+      return 'I could not identify that email. Please reconnect Gmail and try again.';
+    }
+
+    gmailReplyFlow.selectedEmail = email;
+    gmailReplyFlow.step = 'draft';
+
+    return (
+      'Selected: ' +
+      (email.subject || 'No subject') +
+      '\n\nWhat would you like your reply to say?'
+    );
+  }
+
+  // STEP 2: Receive reply text
+
+  if (gmailReplyFlow.step === 'draft') {
+    if (/^(cancel|stop|never mind)$/i.test(text.trim())) {
+      resetGmailReply();
+
+      return 'Gmail reply cancelled.';
+    }
+
+    const email = gmailReplyFlow.selectedEmail;
+
+    const messageId = email.id || email.messageId;
+
+    if (!messageId) {
+      resetGmailReply();
+
+      return 'The original email ID is missing.';
+    }
+
+    gmailReplyFlow.step = 'sending';
+    gmailReplyFlow.draft = text.trim();
+
+    const approved = confirm(
+      'JARVIS is ready to send this reply:\n\n' +
+      text.trim() +
+      '\n\nSend this reply?'
+    );
+
+    if (!approved) {
+      resetGmailReply();
+
+      return 'The reply was not sent.';
+    }
+
+    try {
+      await apiRequest({
+        action: 'gmail_reply',
+        messageId: messageId,
+        text: text.trim()
+      });
+
+      resetGmailReply();
+
+      return 'Your Gmail reply has been sent successfully.';
+
+    } catch (error) {
+      resetGmailReply();
+
+      return 'I could not send the reply: ' + error.message;
+    }
+  }
+
+  return null;
+}
+
+// ============================================
+// GMAIL READING
+// ============================================
+
+async function getRecentEmails() {
+  try {
+    addMessage('jarvis', 'Checking your Gmail inbox...');
+
+    const data = await apiRequest({
+      action: 'gmail_recent'
+    });
+
+    if (!data.emails || data.emails.length === 0) {
+      return 'I could not find any recent emails.';
+    }
+
+    return (
+      'Here are your recent emails:\n\n' +
+      data.emails.map((email, index) =>
+        `${index + 1}. ${email.subject || 'No subject'}\n` +
+        `From: ${email.from || 'Unknown'}\n` +
+        `Date: ${email.date || 'Unknown'}\n` +
+        `${email.snippet || ''}`
+      ).join('\n\n')
+    );
+
+  } catch (error) {
+    return 'Gmail error: ' + error.message;
+  }
+}
+
+// ============================================
 // LOCAL COMMANDS
 // ============================================
 
-
 async function handleLocalCommand(text) {
-  // Recognise natural Gmail requests
+
+  // Continue an active Gmail reply
+
+  if (gmailReplyFlow.step) {
+    if (/^(cancel|stop|never mind)$/i.test(text.trim())) {
+      resetGmailReply();
+
+      return 'Gmail reply cancelled.';
+    }
+
+    return await handleGmailReplyStep(text);
+  }
+
+  // Start a Gmail reply
+
+  const replyRequest =
+    /\b(reply|respond|send a reply|write back)\b/i.test(text) &&
+    /\b(email|emails|gmail|inbox|mail|message|messages)\b/i.test(text);
+
+  if (replyRequest) {
+    return await startGmailReply();
+  }
+
+  // Gmail reading
+
   const gmailRequest =
     /\b(email|emails|gmail|inbox|mail|message|messages|verification|verify|confirmation)\b/i.test(text) &&
     /\b(check|read|show|find|look|search|see|received|arrived|got|have|any|new|whether|if)\b/i.test(text);
 
   if (gmailRequest) {
     try {
-      addMessage('jarvis', 'Checking your Gmail inbox...');
-
-      const response = await fetch(API_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer ' + accessCode
-        },
-        body: JSON.stringify({
-          action: 'gmail_recent'
-        })
+      const data = await apiRequest({
+        action: 'gmail_recent'
       });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        return 'Gmail error: ' +
-          (data.error || 'Please reconnect Gmail.');
-      }
 
       if (!data.emails || data.emails.length === 0) {
         return 'I could not find any recent emails.';
@@ -371,31 +632,38 @@ async function handleLocalCommand(text) {
           return 'I checked your five most recent emails but found no obvious verification or confirmation email.';
         }
 
-        return 'I found possible verification or confirmation emails:\n\n' +
+        return (
+          'I found possible verification or confirmation emails:\n\n' +
           matches.map((email, index) =>
             `${index + 1}. ${email.subject || 'No subject'}\n` +
             `From: ${email.from || 'Unknown'}\n` +
             `Date: ${email.date || 'Unknown'}`
           ).join('\n\n') +
-          '\n\nPlease open the original email yourself to view any verification code.';
+          '\n\nPlease open the original email yourself to view any verification code.'
+        );
       }
 
-      return 'Here are your recent emails:\n\n' +
+      return (
+        'Here are your recent emails:\n\n' +
         data.emails.map((email, index) =>
           `${index + 1}. ${email.subject || 'No subject'}\n` +
           `From: ${email.from || 'Unknown'}\n` +
           `Date: ${email.date || 'Unknown'}`
-        ).join('\n\n');
+        ).join('\n\n')
+      );
 
     } catch (error) {
-      console.error('Gmail command error:', error);
-      return 'I could not retrieve your emails. Please try again.';
+      return 'I could not retrieve your emails: ' + error.message;
     }
   }
+
+  // Weather
 
   if (/\b(weather|temperature|forecast|raining|snowing)\b/i.test(text)) {
     return await getWeather();
   }
+
+  // Time
 
   if (/\b(what time|current time|time is it)\b/i.test(text)) {
     return 'The current time is ' +
@@ -404,6 +672,8 @@ async function handleLocalCommand(text) {
         minute: '2-digit'
       }) + '.';
   }
+
+  // Date
 
   if (/\b(what date|today's date|what day is it)\b/i.test(text)) {
     return 'Today is ' +
@@ -417,9 +687,6 @@ async function handleLocalCommand(text) {
 
   return null;
 }
-
-
-
 
 // ============================================
 // GROQ AI BACKEND
@@ -448,7 +715,10 @@ async function getReply(text) {
 
     try {
       const data = await response.json();
-      if (data.error) errorMessage = data.error;
+
+      if (data.error) {
+        errorMessage = data.error;
+      }
     } catch (error) {}
 
     throw new Error(errorMessage);
@@ -462,7 +732,9 @@ async function getReply(text) {
     data.message ||
     data.choices?.[0]?.message?.content;
 
-  if (!reply) throw new Error('JARVIS returned an empty response.');
+  if (!reply) {
+    throw new Error('JARVIS returned an empty response.');
+  }
 
   if (data.conversationId) {
     currentConversationId = data.conversationId;
@@ -474,40 +746,6 @@ async function getReply(text) {
   }
 
   return reply;
-}
-
-// ============================================
-// TEXT TO SPEECH
-// ============================================
-
-function speak(text) {
-  if (!settings.voiceEnabled || !('speechSynthesis' in window)) {
-    return Promise.resolve();
-  }
-
-  speechSynthesis.cancel();
-
-  return new Promise(resolve => {
-    const utterance = new SpeechSynthesisUtterance(text);
-
-    utterance.lang = 'en-GB';
-    utterance.rate = 1.05;
-    utterance.pitch = 0.9;
-
-    utterance.onstart = () => setState('speaking');
-
-    utterance.onend = () => {
-      setState('idle');
-      resolve();
-    };
-
-    utterance.onerror = () => {
-      setState('idle');
-      resolve();
-    };
-
-    speechSynthesis.speak(utterance);
-  });
 }
 
 // ============================================
@@ -527,6 +765,9 @@ async function sendMessage() {
 
   input.value = '';
 
+  // A new message allows a new response to speak.
+  speechInterrupted = false;
+
   addMessage('user', text);
   remember('user', text);
 
@@ -544,8 +785,13 @@ async function sendMessage() {
 
     const messageElement = addMessage('jarvis', reply);
 
-    if (settings.autoSpeak && settings.voiceEnabled) {
+    if (
+      settings.autoSpeak &&
+      settings.voiceEnabled &&
+      !speechInterrupted
+    ) {
       addPlayButton(reply, messageElement);
+
       await speak(reply);
     } else {
       setState('idle');
@@ -554,12 +800,15 @@ async function sendMessage() {
   } catch (error) {
     console.error('JARVIS error:', error);
 
-    addMessage('jarvis', 'I encountered an error: ' + error.message);
+    addMessage(
+      'jarvis',
+      'I encountered an error: ' + error.message
+    );
+
     setState('idle');
 
   } finally {
     busy = false;
-    input.focus();
   }
 }
 
@@ -577,7 +826,11 @@ function startListening() {
     window.webkitSpeechRecognition;
 
   if (!SpeechRecognition) {
-    addMessage('jarvis', 'Voice recognition is not supported in this browser.');
+    addMessage(
+      'jarvis',
+      'Voice recognition is not supported in this browser.'
+    );
+
     return;
   }
 
@@ -585,6 +838,8 @@ function startListening() {
     recognition.stop();
     return;
   }
+
+  stopSpeaking();
 
   recognition = new SpeechRecognition();
 
@@ -610,7 +865,11 @@ function startListening() {
       }
     }
 
-    if ($('input')) $('input').value = result;
+    const input = $('input');
+
+    if (input) {
+      input.value = result;
+    }
   };
 
   recognition.onerror = event => {
@@ -657,7 +916,11 @@ function updateClapButton() {
   if (!button) return;
 
   button.textContent = clapDetectorActive ? '👏 On' : '👏';
-  button.setAttribute('aria-pressed', String(clapDetectorActive));
+
+  button.setAttribute(
+    'aria-pressed',
+    String(clapDetectorActive)
+  );
 
   button.title = clapDetectorActive
     ? 'Double-clap detection is enabled'
@@ -687,7 +950,11 @@ function stopClapDetection() {
 
 async function startClapDetection() {
   if (!navigator.mediaDevices?.getUserMedia) {
-    addMessage('jarvis', 'Microphone access is unavailable in this browser.');
+    addMessage(
+      'jarvis',
+      'Microphone access is unavailable in this browser.'
+    );
+
     return;
   }
 
@@ -740,7 +1007,6 @@ async function startClapDetection() {
       const now = Date.now();
 
       if (peak > 0.55 && now - lastClapTime > 180) {
-
         if (lastClapTime && now - lastClapTime < 900) {
           stopClapDetection();
 
@@ -762,7 +1028,10 @@ async function startClapDetection() {
   } catch (error) {
     console.error('Clap detection error:', error);
 
-    addMessage('jarvis', 'I could not activate clap detection. Please check microphone permission.');
+    addMessage(
+      'jarvis',
+      'I could not activate clap detection. Please check microphone permission.'
+    );
 
     stopClapDetection();
   }
@@ -777,77 +1046,44 @@ function toggleClapDetection() {
 }
 
 // ============================================
-// GMAIL INTEGRATION
+// GMAIL CONNECTION
 // ============================================
 
 async function connectGmail() {
   try {
-    const response = await fetch(API_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + accessCode
-      },
-      body: JSON.stringify({
-        action: 'google_oauth_start'
-      })
+    const data = await apiRequest({
+      action: 'google_oauth_start'
     });
 
-    const data = await response.json();
-
-    if (!response.ok || !data.authUrl) {
-      throw new Error(data.error || 'Could not start Google sign-in.');
+    if (!data.authUrl) {
+      throw new Error('Could not start Google sign-in.');
     }
 
     window.location.href = data.authUrl;
 
   } catch (error) {
-    addMessage('jarvis', 'Gmail connection error: ' + error.message);
-  }
-}
-
-async function checkGmail() {
-  try {
-    addMessage('jarvis', 'Accessing your Gmail inbox...');
-
-    const response = await fetch(API_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + accessCode
-      },
-      body: JSON.stringify({
-        action: 'gmail_recent'
-      })
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.error || 'Could not retrieve emails.');
-    }
-
-    if (!data.emails || data.emails.length === 0) {
-      addMessage('jarvis', 'Your inbox returned no recent messages.');
-      return;
-    }
-
     addMessage(
       'jarvis',
-      'Here are your five most recent emails:\n\n' +
-      data.emails.map((email, index) =>
-        `${index + 1}. ${email.subject || 'No subject'}\n` +
-        `From: ${email.from || 'Unknown'}\n` +
-        `Date: ${email.date || 'Unknown'}\n` +
-        `${email.snippet || ''}`
-      ).join('\n\n')
+      'Gmail connection error: ' + error.message
     );
-
-  } catch (error) {
-    addMessage('jarvis', 'Gmail error: ' + error.message);
   }
 }
 
+// ============================================
+// GMAIL CHECK INBOX
+// ============================================
+
+async function checkGmail() {
+  addMessage('jarvis', 'Accessing your Gmail inbox...');
+
+  const reply = await getRecentEmails();
+
+  addMessage('jarvis', reply);
+}
+
+// ============================================
+// GMAIL SETTINGS BUTTONS
+// ============================================
 
 function setupGmailButtons() {
   if ($('connectGmail') || $('checkGmail')) return;
@@ -860,24 +1096,32 @@ function setupGmailButtons() {
   }
 
   const connect = document.createElement('button');
+
   connect.id = 'connectGmail';
   connect.type = 'button';
   connect.textContent = 'Connect Gmail';
+
   connect.addEventListener('click', connectGmail);
 
   const inbox = document.createElement('button');
+
   inbox.id = 'checkGmail';
   inbox.type = 'button';
   inbox.textContent = 'Check Inbox';
+
   inbox.addEventListener('click', checkGmail);
 
   dialog.appendChild(connect);
   dialog.appendChild(inbox);
 }
 
+// ============================================
+// GMAIL CALLBACK
+// ============================================
 
 function checkGmailCallback() {
   const params = new URLSearchParams(window.location.search);
+
   const status = params.get('gmail');
 
   if (!status) return;
@@ -929,7 +1173,9 @@ function setupSettings() {
   $('clearChat')?.addEventListener('click', () => {
     const chat = $('chat');
 
-    if (chat) chat.innerHTML = '';
+    if (chat) {
+      chat.innerHTML = '';
+    }
 
     conversation = [];
 
@@ -937,6 +1183,7 @@ function setupSettings() {
 
     localStorage.removeItem('jarvis-current-conversation');
 
+    resetGmailReply();
     stopSpeaking();
 
     if (listening && recognition) {
@@ -1003,15 +1250,29 @@ function setupControls() {
 
   clapButton?.addEventListener('click', toggleClapDetection);
 
-  input?.addEventListener('keydown', event => {
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      sendMessage();
-    }
-  });
-input.addEventListener('input', () => {
-  stopSpeaking();
-});
+  if (input) {
+    input.addEventListener('keydown', event => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        sendMessage();
+      }
+    });
+
+    // Stop JARVIS speaking as soon as the user interacts
+    // with the text input.
+
+    input.addEventListener('focus', () => {
+      stopSpeaking(true);
+    });
+
+    input.addEventListener('pointerdown', () => {
+      stopSpeaking(true);
+    });
+
+    input.addEventListener('input', () => {
+      stopSpeaking(true);
+    });
+  }
 
   const historyButton = document.createElement('button');
 
@@ -1022,7 +1283,9 @@ input.addEventListener('input', () => {
   historyButton.addEventListener('click', showHistory);
 
   $('openSettings')?.parentElement?.appendChild(historyButton);
+
   setupGmailButtons();
+
   updateClapButton();
 }
 
@@ -1036,7 +1299,7 @@ async function initialiseJarvis() {
   setupControls();
   setupSettings();
   checkGmailCallback();
-  
+
   setState('idle');
 
   checkConnection();
@@ -1056,10 +1319,12 @@ async function initialiseJarvis() {
   console.log('JARVIS V' + VERSION + ' ready.');
 }
 
+// ============================================
+// INITIALISE
+// ============================================
+
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', initialiseJarvis);
 } else {
   initialiseJarvis();
 }
-
-
