@@ -1009,6 +1009,9 @@ function setupControls() {
       sendMessage();
     }
   });
+input.addEventListener('input', () => {
+  stopSpeaking();
+});
 
   const historyButton = document.createElement('button');
 
