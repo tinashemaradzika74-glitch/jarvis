@@ -1327,39 +1327,152 @@ async function checkGmail() {
 
 function setupGoogleButtons() {
   const dialog = $('settings');
-
   if (!dialog) return;
 
-  if (!$('connectGmail')) {
-    const connect = document.createElement('button');
-    connect.id = 'connectGmail';
-    connect.type = 'button';
-    connect.textContent = 'Connect / Reconnect Google';
-    connect.addEventListener('click', connectGoogle);
-    dialog.appendChild(connect);
+  // Prevent duplicate dashboard
+  if ($('integrationsHub')) return;
+
+  const hub = document.createElement('div');
+  hub.id = 'integrationsHub';
+
+  hub.style.cssText = `
+    margin-top: 20px;
+    padding: 15px;
+    border-radius: 14px;
+    background: rgba(128,128,128,0.10);
+    width: 100%;
+    box-sizing: border-box;
+  `;
+
+  const heading = document.createElement('h3');
+  heading.textContent = 'Integrations Hub';
+  heading.style.cssText = 'margin: 0 0 6px;';
+  hub.appendChild(heading);
+
+  const description = document.createElement('p');
+  description.textContent =
+    'Manage the services available to JARVIS.';
+  description.style.cssText =
+    'font-size: 13px; opacity: 0.7; margin: 0 0 15px;';
+  hub.appendChild(description);
+
+  function addService(name, status, buttonText, callback, id) {
+    const card = document.createElement('div');
+
+    card.style.cssText = `
+      padding: 12px;
+      margin-bottom: 10px;
+      border-radius: 10px;
+      background: rgba(128,128,128,0.12);
+    `;
+
+    const title = document.createElement('strong');
+    title.textContent = name;
+
+    const statusText = document.createElement('p');
+    statusText.textContent = status;
+    statusText.style.cssText =
+      'font-size: 12px; opacity: 0.7; margin: 4px 0 9px;';
+
+    card.appendChild(title);
+    card.appendChild(statusText);
+
+    if (buttonText && callback) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = buttonText;
+      if (id) button.id = id;
+
+      button.style.cssText = `
+        width: 100%;
+        padding: 10px;
+        border-radius: 8px;
+        margin-top: 3px;
+        cursor: pointer;
+      `;
+
+      button.addEventListener('click', callback);
+      card.appendChild(button);
+    }
+
+    hub.appendChild(card);
   }
 
-  if (!$('checkGmail')) {
-    const inbox = document.createElement('button');
-    inbox.id = 'checkGmail';
-    inbox.type = 'button';
-    inbox.textContent = 'Check Gmail Inbox';
-    inbox.addEventListener('click', checkGmail);
-    dialog.appendChild(inbox);
-  }
+  // Google / Gmail
+  addService(
+    'Google – Gmail',
+    'Uses your shared Google account connection.',
+    'Connect / Reconnect Google',
+    connectGoogle,
+    'connectGmail'
+  );
 
-  if (!$('checkCalendar')) {
-    const calendar = document.createElement('button');
-    calendar.id = 'checkCalendar';
-    calendar.type = 'button';
-    calendar.textContent = 'Check Google Calendar';
-    calendar.addEventListener('click', async () => {
+  addService(
+    'Gmail Inbox',
+    'Check your emails through JARVIS.',
+    'Check Gmail Inbox',
+    checkGmail,
+    'checkGmail'
+  );
+
+  // Google Calendar
+  addService(
+    'Google Calendar',
+    'Uses the same Google account connection.',
+    'Check Google Calendar',
+    async () => {
       const reply = await getCalendarEvents();
       addMessage('jarvis', reply);
-    });
-    dialog.appendChild(calendar);
-  }
+    },
+    'checkCalendar'
+  );
+
+  // Spotify shortcut
+  addService(
+    'Spotify',
+    'Shortcut available – full account control is not connected.',
+    'Open Spotify',
+    () => {
+      window.open('https://open.spotify.com/', '_blank');
+    }
+  );
+
+  // Snapchat shortcut
+  addService(
+    'Snapchat',
+    'Shortcut available – Snapchat account integration is not connected.',
+    'Open Snapchat',
+    () => {
+      window.open('https://www.snapchat.com/', '_blank');
+    }
+  );
+
+  // Phone
+  addService(
+    'Phone',
+    'Available through your iPhone calling screen.',
+    'Start Phone Call',
+    () => {
+      const number = prompt('Enter the phone number:');
+      if (!number) return;
+
+      if (confirm('Open your iPhone calling screen for ' + number + '?')) {
+        window.location.href = 'tel:' + number.replace(/[^0-9+]/g, '');
+      }
+    }
+  );
+
+  // Contacts
+  addService(
+    'Contacts',
+    'Not integrated yet. iPhone contact access needs a separate supported permission method.',
+    null,
+    null
+  );
+
+  dialog.appendChild(hub);
 }
+
 
 // ============================================
 // GOOGLE CALLBACK
