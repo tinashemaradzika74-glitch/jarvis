@@ -8,9 +8,7 @@ const decoder = new TextDecoder();
 function randomToken(bytes = 32) {
   const data = crypto.getRandomValues(new Uint8Array(bytes));
   return btoa(String.fromCharCode(...data))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=/g, '');
+    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
 }
 
 function toBase64(bytes) {
@@ -23,26 +21,13 @@ function fromBase64(value) {
 
 function base64Url(bytes) {
   return toBase64(bytes)
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=/g, '');
-}
-
-function encodeEmailText(value) {
-  return base64Url(encoder.encode(value));
+    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
 }
 
 function safeHeader(value) {
   return String(value || '').replace(/[\r\n]/g, ' ').trim();
 }
 
-function encodeSubject(value) {
-  const clean = safeHeader(value);
-  if (/^[\x00-\x7F]*$/.test(clean)) return clean;
-  return '=?UTF-8?B?' + toBase64(encoder.encode(clean)) + '?=';
-}
-
-// Encrypt Google tokens before storing them in D1.
 async function encryptionKey(env) {
   const digest = await crypto.subtle.digest(
     'SHA-256',
@@ -61,7 +46,6 @@ async function encryptionKey(env) {
 async function encryptToken(value, env) {
   const key = await encryptionKey(env);
   const iv = crypto.getRandomValues(new Uint8Array(12));
-
   const encrypted = await crypto.subtle.encrypt(
     { name: 'AES-GCM', iv },
     key,
@@ -75,12 +59,8 @@ async function encryptToken(value, env) {
 async function decryptToken(value, env) {
   const [ivPart, encryptedPart] = value.split('.');
   const key = await encryptionKey(env);
-
   const decrypted = await crypto.subtle.decrypt(
-    {
-      name: 'AES-GCM',
-      iv: fromBase64(ivPart)
-    },
+    { name: 'AES-GCM', iv: fromBase64(ivPart) },
     key,
     fromBase64(encryptedPart)
   );
@@ -95,17 +75,14 @@ async function getGoogleAccessToken(env) {
   ).first();
 
   if (!saved || !saved.refresh_token) {
-    throw new Error('Gmail is not connected.');
+    throw new Error('Google is not connected.');
   }
 
   if (saved.token_expiry > Date.now() + 60000) {
     return decryptToken(saved.access_token, env);
   }
 
-  const refreshToken = await decryptToken(
-    saved.refresh_token,
-    env
-  );
+  const refreshToken = await decryptToken(saved.refresh_token, env);
 
   const response = await fetch(
     'https://oauth2.googleapis.com/token',
@@ -142,11 +119,51 @@ async function getGoogleAccessToken(env) {
   return data.access_token;
 }
 
+async function googleApi(path, accessToken, options = {}) {
+  const response = await fetch(
+    'https://www.googleapis.com' + path,
+    {
+      ...options,
+      headers: {
+        Authorization: 'Bearer ' + accessToken,
+        ...(options.headers || {})
+      }
+    }
+  );
+
+  const text = await response.text();
+  let data = {};
+
+  try {
+    data = text ? JSON.parse(text) : {};
+  } catch {
+    data = {};
+  }
+
+  if (!response.ok) {
+    console.error('Google API error:', response.status, data);
+    throw new Error(
+      data.error?.message || 'Google API request failed.'
+    );
+  }
+
+  return data;
+}
+
+function parseCalendarDate(value) {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) ? timestamp : null;
+}
+
+function emailBase64(value) {
+  return toBase64(encoder.encode(value));
+}
+
 export default {
   async fetch(request, env) {
     const allowed = (env.ALLOWED_ORIGIN || '')
-      .trim()
-      .replace(/\/+$/, '');
+      .trim().replace(/\/+$/, '');
 
     const cors = {
       'Access-Control-Allow-Origin': allowed,
@@ -158,7 +175,7 @@ export default {
     const reply = (data, status = 200) =>
       json(data, status, cors);
 
-    const redirectToApp = (status) => {
+    const redirectToApp = status => {
       const destination = new URL('/jarvis/', allowed);
       destination.searchParams.set('gmail', status);
       return Response.redirect(destination.toString(), 302);
@@ -203,17 +220,13 @@ export default {
           });
         }
 
-        // Consume the state once only.
         const savedState = await env.DB.prepare(
           `DELETE FROM google_oauth_states
            WHERE state = ?
            RETURNING expires_at`
         ).bind(state).first();
 
-        if (
-          !savedState ||
-          savedState.expires_at < Date.now()
-        ) {
+        if (!savedState || savedState.expires_at < Date.now()) {
           return new Response('Sign-in expired. Try again.', {
             status: 400
           });
@@ -283,8 +296,7 @@ export default {
 
       } catch (error) {
         console.error('Google callback error:', error);
-
-        return new Response('Gmail connection failed.', {
+        return new Response('Google connection failed.', {
           status: 500
         });
       }
@@ -317,7 +329,7 @@ export default {
     }
 
     // ==========================================
-    // EXISTING ACCESS PROTECTION
+    // ACCESS PROTECTION
     // ==========================================
 
     if (!env.ACCESS_CODE) {
@@ -380,9 +392,11 @@ export default {
           response_type: 'code',
           scope: [
             'https://www.googleapis.com/auth/gmail.readonly',
-            'https://www.googleapis.com/auth/gmail.send'
+            'https://www.googleapis.com/auth/gmail.send',
+            'https://www.googleapis.com/auth/calendar.events'
           ].join(' '),
           access_type: 'offline',
+          include_granted_scopes: 'true',
           prompt: 'consent',
           state
         }).toString();
@@ -391,7 +405,6 @@ export default {
 
       } catch (error) {
         console.error('Google start error:', error);
-
         return reply({
           error: 'Could not start Google sign-in.'
         }, 500);
@@ -409,9 +422,7 @@ export default {
         const listResponse = await fetch(
           'https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=5',
           {
-            headers: {
-              Authorization: 'Bearer ' + accessToken
-            }
+            headers: { Authorization: 'Bearer ' + accessToken }
           }
         );
 
@@ -456,15 +467,12 @@ export default {
           })
         );
 
-        return reply({
-          emails: emails.filter(Boolean)
-        });
+        return reply({ emails: emails.filter(Boolean) });
 
       } catch (error) {
         console.error('Gmail read error:', error);
-
         return reply({
-          error: error.message === 'Gmail is not connected.'
+          error: error.message === 'Google is not connected.'
             ? error.message
             : 'Could not access Gmail. Try reconnecting.'
         }, 500);
@@ -501,11 +509,9 @@ export default {
 
         const accessToken = await getGoogleAccessToken(env);
 
-        // Retrieve the original email's reply information.
         const originalResponse = await fetch(
           'https://gmail.googleapis.com/gmail/v1/users/me/messages/' +
-            encodeURIComponent(messageId) +
-            '?format=full',
+            encodeURIComponent(messageId) + '?format=full',
           {
             headers: {
               Authorization: 'Bearer ' + accessToken
@@ -532,17 +538,9 @@ export default {
           getHeader('Reply-To') || getHeader('From')
         );
 
-        const originalSubject = safeHeader(
-          getHeader('Subject')
-        );
-
-        const originalMessageId = safeHeader(
-          getHeader('Message-ID')
-        );
-
-        const previousReferences = safeHeader(
-          getHeader('References')
-        );
+        const originalSubject = safeHeader(getHeader('Subject'));
+        const originalMessageId = safeHeader(getHeader('Message-ID'));
+        const previousReferences = safeHeader(getHeader('References'));
 
         if (!recipient || !originalMessageId) {
           return reply({
@@ -559,21 +557,21 @@ export default {
           originalMessageId
         ].filter(Boolean).join(' ');
 
-        const emailLines = [
+        const bodyBase64 = emailBase64(text);
+
+        const mime = [
           'To: ' + recipient,
-          'Subject: ' + encodeSubject(subject),
+          'Subject: ' + subject,
           'In-Reply-To: ' + originalMessageId,
           'References: ' + references,
           'MIME-Version: 1.0',
           'Content-Type: text/plain; charset=UTF-8',
           'Content-Transfer-Encoding: base64',
           '',
-          encodeEmailText(text)
-        ];
+          bodyBase64
+        ].join('\r\n');
 
-        const rawEmail = base64Url(
-          encoder.encode(emailLines.join('\r\n'))
-        );
+        const rawEmail = base64Url(encoder.encode(mime));
 
         const sendResponse = await fetch(
           'https://gmail.googleapis.com/gmail/v1/users/me/messages/send',
@@ -594,10 +592,9 @@ export default {
 
         if (!sendResponse.ok) {
           console.error('Gmail send failed:', sent);
-
           return reply({
             error: sendResponse.status === 403
-              ? 'Google has not granted permission to send emails. Reconnect Gmail and approve the sending permission.'
+              ? 'Google has not granted permission to send emails. Reconnect Gmail.'
               : 'Gmail could not send your reply.'
           }, 502);
         }
@@ -610,12 +607,145 @@ export default {
 
       } catch (error) {
         console.error('Gmail reply error:', error);
+        return reply({
+          error: error.message === 'Google is not connected.'
+            ? error.message
+            : 'Could not send the Gmail reply. Try reconnecting.'
+        }, 500);
+      }
+    }
+
+    // ==========================================
+    // GOOGLE CALENDAR: UPCOMING EVENTS
+    // ==========================================
+
+    if (body.action === 'calendar_upcoming') {
+      try {
+        const accessToken = await getGoogleAccessToken(env);
+        const now = new Date();
+        const later = new Date(
+          now.getTime() + 30 * 24 * 60 * 60 * 1000
+        );
+
+        const params = new URLSearchParams({
+          timeMin: now.toISOString(),
+          timeMax: later.toISOString(),
+          maxResults: '20',
+          singleEvents: 'true',
+          orderBy: 'startTime'
+        });
+
+        const data = await googleApi(
+          '/calendar/v3/calendars/primary/events?' + params,
+          accessToken
+        );
+
+        const events = (data.items || []).map(event => ({
+          id: event.id,
+          summary: event.summary || 'Untitled event',
+          description: event.description || '',
+          location: event.location || '',
+          start: event.start?.dateTime || event.start?.date || '',
+          end: event.end?.dateTime || event.end?.date || '',
+          htmlLink: event.htmlLink || '',
+          status: event.status || ''
+        }));
 
         return reply({
-          error: error.message === 'Gmail is not connected.'
+          events,
+          timeZone: data.timeZone || ''
+        });
+
+      } catch (error) {
+        console.error('Calendar read error:', error);
+        return reply({
+          error: error.message === 'Google is not connected.'
             ? error.message
-            : 'Could not send the Gmail reply. Try reconnecting Gmail.'
-        }, 500);
+            : 'Could not read Google Calendar. Reconnect Google and check Calendar permission.'
+        }, 502);
+      }
+    }
+
+    // ==========================================
+    // GOOGLE CALENDAR: CREATE EVENT
+    // ==========================================
+
+    if (body.action === 'calendar_create') {
+      try {
+        const summary = typeof body.summary === 'string'
+          ? body.summary.trim().slice(0, 200)
+          : '';
+
+        const start = typeof body.start === 'string'
+          ? body.start.trim()
+          : '';
+
+        const end = typeof body.end === 'string'
+          ? body.end.trim()
+          : '';
+
+        const startTime = parseCalendarDate(start);
+        const endTime = parseCalendarDate(end);
+
+        if (!summary) {
+          return reply({ error: 'Please provide an event title.' }, 400);
+        }
+
+        if (
+          !startTime ||
+          !endTime ||
+          endTime <= startTime
+        ) {
+          return reply({
+            error: 'Please provide valid start and end dates. The end must be after the start.'
+          }, 400);
+        }
+
+        const event = {
+          summary,
+          start: { dateTime: start },
+          end: { dateTime: end }
+        };
+
+        if (typeof body.description === 'string') {
+          event.description = body.description.slice(0, 2000);
+        }
+
+        if (typeof body.location === 'string') {
+          event.location = body.location.slice(0, 500);
+        }
+
+        const accessToken = await getGoogleAccessToken(env);
+
+        const created = await googleApi(
+          '/calendar/v3/calendars/primary/events',
+          accessToken,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(event)
+          }
+        );
+
+        return reply({
+          success: true,
+          message: 'Calendar event created.',
+          event: {
+            id: created.id,
+            summary: created.summary,
+            start: created.start?.dateTime || '',
+            end: created.end?.dateTime || '',
+            htmlLink: created.htmlLink || ''
+          }
+        });
+
+      } catch (error) {
+        console.error('Calendar create error:', error);
+        return reply({
+          error: error.message === 'Google is not connected.'
+            ? error.message
+            : 'Could not create the Calendar event. Check your Google connection.'
+        }, 502);
       }
     }
 
@@ -653,9 +783,7 @@ export default {
         : '';
 
       if (!id || id.length > 100) {
-        return reply({
-          error: 'Invalid conversation ID.'
-        }, 400);
+        return reply({ error: 'Invalid conversation ID.' }, 400);
       }
 
       try {
@@ -694,9 +822,7 @@ export default {
         : '';
 
       if (!text) {
-        return reply({
-          error: 'No text to speak.'
-        }, 400);
+        return reply({ error: 'No text to speak.' }, 400);
       }
 
       try {
@@ -742,9 +868,7 @@ export default {
     // ==========================================
 
     if (!env.GROQ_API_KEY) {
-      return reply({
-        error: 'Groq key is missing.'
-      }, 500);
+      return reply({ error: 'Groq key is missing.' }, 500);
     }
 
     const messages = (
@@ -762,9 +886,7 @@ export default {
       }));
 
     if (!messages.length) {
-      return reply({
-        error: 'No message received.'
-      }, 400);
+      return reply({ error: 'No message received.' }, 400);
     }
 
     const lastUserMessage = [...messages]
@@ -847,7 +969,7 @@ export default {
         {
           method: 'POST',
           headers: {
-            'Authorization': 'Bearer ' + env.GROQ_API_KEY,
+            Authorization: 'Bearer ' + env.GROQ_API_KEY,
             'Content-Type': 'application/json'
           },
           body: JSON.stringify(payload)
@@ -919,7 +1041,6 @@ export default {
 
       } catch (error) {
         console.error('D1 save error:', error);
-
         return reply({
           error: 'JARVIS replied, but could not save the conversation.'
         }, 500);
@@ -932,7 +1053,6 @@ export default {
 
     } catch (error) {
       console.error('Groq request error:', error);
-
       return reply({
         error: 'Could not reach Groq.'
       }, 502);
