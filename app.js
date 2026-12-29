@@ -1677,6 +1677,7 @@ $('newConversation')?.addEventListener('click', () => {
 
   $('settings')?.close();
 });
+
   $('clearChat')?.addEventListener('click', () => {
     const chat = $('chat');
 
