@@ -1632,7 +1632,52 @@ function checkGoogleCallback() {
 // ============================================
 // SETTINGS
 // ============================================
+async function renderSidebarHistory() {
+  const list = $('historyItems');
+  const search = $('historySearch');
 
+  if (!list) return;
+
+  await loadSavedConversations();
+
+  const query = (search?.value || '').toLowerCase();
+
+  const filtered = savedConversations.filter(item =>
+    (item.title || 'Untitled conversation')
+      .toLowerCase()
+      .includes(query)
+  );
+
+  list.innerHTML = '';
+
+  if (!filtered.length) {
+    const empty = document.createElement('p');
+    empty.className = 'history-empty';
+    empty.textContent = query
+      ? 'No matching conversations.'
+      : 'Your conversations will appear here.';
+
+    list.appendChild(empty);
+    return;
+  }
+
+  filtered.forEach(item => {
+    const button = document.createElement('button');
+
+    button.type = 'button';
+    button.textContent = item.title || 'Untitled conversation';
+
+    button.addEventListener('click', async () => {
+      if (busy) return;
+
+      $('sidebar')?.classList.remove('open');
+
+      await openSavedConversation(item.id);
+    });
+
+    list.appendChild(button);
+  });
+}
 function setupSettings() {
   const dialog = $('settings');
   const sir = $('sirToggle');
