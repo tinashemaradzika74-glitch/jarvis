@@ -752,7 +752,68 @@ export default {
     // ==========================================
     // LOAD CONVERSATION LIST
     // ==========================================
+// SAVE EVERY CONVERSATION MESSAGE
 
+if (body.action === 'save_conversation') {
+  try {
+    const conversationId =
+      typeof body.conversationId === 'string' &&
+      body.conversationId.length <= 100 &&
+      body.conversationId
+        ? body.conversationId
+        : crypto.randomUUID();
+
+    const messages = Array.isArray(body.messages)
+      ? body.messages
+          .filter(m =>
+            m &&
+            ['user', 'assistant'].includes(m.role) &&
+            typeof m.content === 'string'
+          )
+          .slice(-100)
+      : [];
+
+    if (!messages.length) {
+      return reply({ error: 'No messages to save.' }, 400);
+    }
+
+    const title =
+      messages.find(m => m.role === 'user')?.content
+        .slice(0, 70) || 'New conversation';
+
+    await env.DB.prepare(
+      `INSERT INTO conversations (id, title)
+       VALUES (?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+       updated_at = CURRENT_TIMESTAMP`
+    ).bind(conversationId, title).run();
+
+    await env.DB.prepare(
+      `DELETE FROM messages WHERE conversation_id = ?`
+    ).bind(conversationId).run();
+
+    const statements = messages.map(message =>
+      env.DB.prepare(
+        `INSERT INTO messages
+         (id, conversation_id, role, content)
+         VALUES (?, ?, ?, ?)`
+      ).bind(
+        crypto.randomUUID(),
+        conversationId,
+        message.role,
+        message.content.slice(0, 4000)
+      )
+    );
+
+    await env.DB.batch(statements);
+
+    return reply({ success: true, conversationId });
+
+  } catch (error) {
+    console.error('Conversation save error:', error);
+    return reply({ error: 'Could not save conversation.' }, 500);
+  }
+}
     if (body.action === 'list_conversations') {
       try {
         const result = await env.DB.prepare(
