@@ -964,16 +964,43 @@ async function handleLocalCommand(text) {
 
   // Phone call
 
-  if (
-    /\b(call|phone|ring)\b/i.test(clean) &&
-    !/\b(calendar|meeting|video call)\b/i.test(clean)
-  ) {
-    phoneFlow = { step: 'number', number: null };
+  
+if (
+  /\b(call|phone|ring)\b/i.test(clean) &&
+  !/\b(calendar|meeting|video call)\b/i.test(clean)
+) {
+  loadJarvisContacts();
+
+  const matchingContacts = jarvisContacts.filter(contact =>
+    clean.toLowerCase().includes(contact.name.toLowerCase())
+  );
+
+  if (matchingContacts.length === 1) {
+    phoneFlow = {
+      step: 'confirm',
+      number: matchingContacts[0].number
+    };
 
     return {
-      reply: 'What phone number would you like to call? I will ask you to confirm before opening the call screen.'
+      reply: 'I found ' + matchingContacts[0].name +
+        ' in your JARVIS Contacts. Do you want me to open the call screen?',
+      confirmCall: true
     };
   }
+
+  if (matchingContacts.length > 1) {
+    return {
+      reply: 'I found more than one matching contact. Please say their full name.'
+    };
+  }
+
+  phoneFlow = { step: 'number', number: null };
+
+  return {
+    reply: 'I could not find that saved contact. What phone number would you like to call?'
+  };
+}
+
 
   // Weather
 
