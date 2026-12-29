@@ -1706,31 +1706,57 @@ $('newConversation')?.addEventListener('click', () => {
 async function showHistory() {
   await loadSavedConversations();
 
+  let historyDialog = $('historyDialog');
+
+  // Create the history screen if it doesn't exist
+  if (!historyDialog) {
+    historyDialog = document.createElement('dialog');
+    historyDialog.id = 'historyDialog';
+
+    historyDialog.innerHTML = `
+      <h2>Conversation History</h2>
+
+      <div id="historyList"></div>
+
+      <button type="button" id="closeHistory">
+        Back
+      </button>
+    `;
+
+    document.body.appendChild(historyDialog);
+
+    $('closeHistory').addEventListener('click', () => {
+      historyDialog.close();
+    });
+  }
+
+  const historyList = $('historyList');
+  historyList.innerHTML = '';
+
   if (!savedConversations.length) {
-    alert('No saved conversations found.');
-    return;
+    historyList.textContent = 'No saved conversations yet.';
+  } else {
+    savedConversations.forEach((item) => {
+      const button = document.createElement('button');
+
+      button.type = 'button';
+      button.textContent =
+        item.title || 'Untitled conversation';
+
+      button.style.display = 'block';
+      button.style.width = '100%';
+      button.style.marginBottom = '10px';
+
+      button.addEventListener('click', async () => {
+        historyDialog.close();
+        await openSavedConversation(item.id);
+      });
+
+      historyList.appendChild(button);
+    });
   }
 
-  const choices = savedConversations.map((item, index) =>
-    `${index + 1}. ${item.title || 'Untitled conversation'}`
-  ).join('\n');
-
-  const selected = prompt(
-    'JARVIS conversation history:\n\n' +
-    choices +
-    '\n\nEnter a conversation number:'
-  );
-
-  const index = Number(selected) - 1;
-
-  if (
-    selected &&
-    Number.isInteger(index) &&
-    index >= 0 &&
-    index < savedConversations.length
-  ) {
-    await openSavedConversation(savedConversations[index].id);
-  }
+  historyDialog.showModal();
 }
 
 // ============================================
