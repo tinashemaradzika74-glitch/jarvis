@@ -1681,6 +1681,7 @@ async function renderSidebarHistory() {
 function setupSettings() {
   const dialog = $('settings');
   const sir = $('sirToggle');
+  const sidebar = $('sidebar');
 
   if (sir) {
     sir.checked = settings.useSir;
@@ -1691,6 +1692,7 @@ function setupSettings() {
     });
   }
 
+  // SETTINGS
   $('openSettings')?.addEventListener('click', () => {
     dialog?.showModal();
   });
@@ -1698,31 +1700,53 @@ function setupSettings() {
   $('closeSettings')?.addEventListener('click', () => {
     dialog?.close();
   });
-$('newConversation')?.addEventListener('click', () => {
-  if (busy) return;
 
-  conversation = [];
-  currentConversationId = null;
+  // SIDEBAR OPEN AND CLOSE
+  $('sidebarToggle')?.addEventListener('click', () => {
+    sidebar?.classList.toggle('open');
+    renderSidebarHistory();
+  });
 
-  localStorage.removeItem('jarvis-current-conversation');
+  $('closeSidebar')?.addEventListener('click', () => {
+    sidebar?.classList.remove('open');
+  });
 
-  const chat = $('chat');
-  if (chat) chat.innerHTML = '';
+  // SEARCH CONVERSATIONS
+  $('historySearch')?.addEventListener('input', () => {
+    renderSidebarHistory();
+  });
 
-  resetGmailReply();
-  resetCalendarFlow();
-  resetPhoneFlow();
-  stopSpeaking();
+  // NEW CONVERSATION
+  $('newConversation')?.addEventListener('click', () => {
+    if (busy) return;
 
-  if (listening && recognition) recognition.stop();
+    conversation = [];
+    currentConversationId = null;
 
-  addMessage('jarvis', 'New conversation started. How may I assist you?');
+    localStorage.removeItem('jarvis-current-conversation');
 
-  setState('idle');
+    const chat = $('chat');
+    if (chat) chat.innerHTML = '';
 
-  $('settings')?.close();
-});
+    resetGmailReply();
+    resetCalendarFlow();
+    resetPhoneFlow();
+    stopSpeaking();
 
+    if (listening && recognition) recognition.stop();
+
+    addMessage(
+      'jarvis',
+      'New conversation started. How may I assist you?'
+    );
+
+    setState('idle');
+
+    sidebar?.classList.remove('open');
+    dialog?.close();
+  });
+
+  // CLEAR CHAT
   $('clearChat')?.addEventListener('click', () => {
     const chat = $('chat');
 
@@ -1740,8 +1764,17 @@ $('newConversation')?.addEventListener('click', () => {
 
     if (listening && recognition) recognition.stop();
 
-    addMessage('jarvis', 'Conversation cleared. How may I assist you?');
+    addMessage(
+      'jarvis',
+      'Conversation cleared. How may I assist you?'
+    );
+
+    setState('idle');
+    dialog?.close();
   });
+
+  // LOAD HISTORY
+  renderSidebarHistory();
 }
 
 // ============================================
