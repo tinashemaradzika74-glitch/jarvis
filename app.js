@@ -1132,7 +1132,26 @@ async function sendMessage() {
 
     remember('assistant', reply);
 
-    const messageElement = addMessage('jarvis', reply);
+// SAVE THE COMPLETE CONVERSATION
+try {
+  const saved = await apiRequest({
+    action: 'save_conversation',
+    conversationId: currentConversationId,
+    messages: conversation
+  });
+
+  if (saved.conversationId) {
+    currentConversationId = saved.conversationId;
+    localStorage.setItem(
+      'jarvis-current-conversation',
+      currentConversationId
+    );
+  }
+} catch (error) {
+  console.error('Conversation saving error:', error);
+}
+
+const messageElement = addMessage('jarvis', reply);
 
     if (action?.url) {
       addActionLink('Open', action.url, messageElement);
