@@ -1653,7 +1653,30 @@ function setupSettings() {
   $('closeSettings')?.addEventListener('click', () => {
     dialog?.close();
   });
+$('newConversation')?.addEventListener('click', () => {
+  if (busy) return;
 
+  conversation = [];
+  currentConversationId = null;
+
+  localStorage.removeItem('jarvis-current-conversation');
+
+  const chat = $('chat');
+  if (chat) chat.innerHTML = '';
+
+  resetGmailReply();
+  resetCalendarFlow();
+  resetPhoneFlow();
+  stopSpeaking();
+
+  if (listening && recognition) recognition.stop();
+
+  addMessage('jarvis', 'New conversation started. How may I assist you?');
+
+  setState('idle');
+
+  $('settings')?.close();
+});
   $('clearChat')?.addEventListener('click', () => {
     const chat = $('chat');
 
