@@ -1571,12 +1571,14 @@ function setupGoogleButtons() {
   );
 
   // Contacts
-  addService(
-    'Contacts',
-    'Not integrated yet. iPhone contact access needs a separate supported permission method.',
-    null,
-    null
-  );
+  
+addService(
+  'JARVIS Contacts',
+  'Save and manage contacts for voice calling.',
+  'Manage Contacts',
+  manageJarvisContacts
+);
+
 
   dialog.appendChild(hub);
 }
