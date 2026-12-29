@@ -729,6 +729,87 @@ function openSnapchat() {
 // PHONE CALLS
 // ============================================
 
+let jarvisContacts = [];
+
+function loadJarvisContacts() {
+  try {
+    jarvisContacts = JSON.parse(
+      localStorage.getItem('jarvisContacts') || '[]'
+    );
+  } catch {
+    jarvisContacts = [];
+  }
+}
+
+function saveJarvisContacts() {
+  localStorage.setItem(
+    'jarvisContacts',
+    JSON.stringify(jarvisContacts)
+  );
+}
+
+function manageJarvisContacts() {
+  loadJarvisContacts();
+
+  const choice = prompt(
+    'JARVIS CONTACTS\n\n' +
+    '1. Add contact\n' +
+    '2. View contacts\n' +
+    '3. Delete contact\n\n' +
+    'Enter 1, 2 or 3:'
+  );
+
+  if (choice === '1') {
+    const name = prompt('Enter contact name:');
+    if (!name || !name.trim()) return;
+
+    const number = prompt('Enter phone number:');
+    if (!number || !/^\+?\d{7,15}$/.test(
+      number.trim().replace(/[^\d+]/g, '')
+    )) {
+      alert('Please enter a valid phone number.');
+      return;
+    }
+
+    jarvisContacts.push({
+      name: name.trim(),
+      number: number.trim().replace(/[^\d+]/g, '')
+    });
+
+    saveJarvisContacts();
+    alert(name + ' saved in JARVIS Contacts.');
+  }
+
+  else if (choice === '2') {
+    alert(
+      jarvisContacts.length
+        ? jarvisContacts.map(c => c.name).join('\n')
+        : 'No contacts saved yet.'
+    );
+  }
+
+  else if (choice === '3') {
+    const name = prompt('Enter the name to delete:');
+    if (!name) return;
+
+    const before = jarvisContacts.length;
+
+    jarvisContacts = jarvisContacts.filter(
+      c => c.name.toLowerCase() !== name.trim().toLowerCase()
+    );
+
+    saveJarvisContacts();
+
+    alert(
+      before === jarvisContacts.length
+        ? 'Contact not found.'
+        : 'Contact deleted.'
+    );
+  }
+}
+
+loadJarvisContacts();
+
 let phoneFlow = {
   step: null,
   number: null
