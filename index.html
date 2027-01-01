@@ -3,12 +3,24 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#101114">
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1, viewport-fit=cover"
+  >
+
+  <meta name="theme-color" content="#090e14">
+  <meta name="description" content="JARVIS personal AI assistant">
+
   <title>JARVIS</title>
 
-  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600&display=swap" rel="stylesheet">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600&display=swap"
+    rel="stylesheet"
+  >
+
   <link rel="stylesheet" href="style.css">
+
 </head>
 
 <body>
@@ -16,44 +28,69 @@
   <div class="layout">
 
     <!-- SIDEBAR -->
-    <aside id="sidebar" class="sidebar">
+
+    <aside
+      id="sidebar"
+      class="sidebar"
+      aria-label="Conversation sidebar"
+    >
 
       <div class="sidebar-header">
+
         <h2>JARVIS</h2>
 
-        <button type="button" id="closeSidebar" aria-label="Close sidebar">
-          ✕
-        </button>
+        <button
+          type="button"
+          id="closeSidebar"
+          aria-label="Close sidebar"
+        >✕</button>
+
       </div>
 
-      <button type="button" id="newConversation" class="new-chat">
-        ＋ New chat
-      </button>
+      <button
+        type="button"
+        id="newConversation"
+        class="new-chat"
+      >＋ New chat</button>
 
       <div class="sidebar-search">
+
         <input
           type="search"
           id="historySearch"
           placeholder="Search conversations"
           aria-label="Search conversations"
         >
+
       </div>
 
       <p class="sidebar-heading">Your conversations</p>
 
-      <div id="historyItems" class="history-items">
-        <p class="history-empty">Your conversations will appear here.</p>
+      <div
+        id="historyItems"
+        class="history-items"
+        aria-live="polite"
+      >
+
+        <p class="history-empty">
+          Your conversations will appear here.
+        </p>
+
       </div>
 
       <div class="sidebar-bottom">
-        <button type="button" id="openSettings">
-          ⚙ Settings
-        </button>
+
+        <button
+          type="button"
+          id="openSettings"
+        >⚙ Settings</button>
+
       </div>
 
     </aside>
 
     <!-- MAIN APPLICATION -->
+
     <div class="app">
 
       <header>
@@ -62,35 +99,60 @@
           type="button"
           id="sidebarToggle"
           aria-label="Open sidebar"
-        >
-          ☰
-        </button>
+          aria-controls="sidebar"
+        >☰</button>
 
         <h1>JARVIS</h1>
 
-        <span id="connection">AI not connected</span>
+        <span
+          id="connection"
+          role="status"
+          aria-live="polite"
+        >Connecting...</span>
 
       </header>
 
       <!-- JARVIS CORE -->
-      <section class="core" id="core" data-state="idle">
+
+      <section
+        class="core"
+        id="core"
+        data-state="idle"
+        aria-label="JARVIS status"
+      >
 
         <div class="orb" aria-hidden="true">
+
           <i></i>
           <i></i>
           <i></i>
           <b></b>
+
         </div>
 
-        <p id="stateText" role="status">Standing by</p>
+        <p
+          id="stateText"
+          role="status"
+          aria-live="polite"
+        >Standing by</p>
 
       </section>
 
       <!-- CHAT -->
-      <main id="chat" aria-live="polite"></main>
+
+      <main
+        id="chat"
+        aria-label="JARVIS conversation"
+        aria-live="polite"
+        aria-relevant="additions"
+      ></main>
 
       <!-- MESSAGE COMPOSER -->
-      <form id="composer" autocomplete="off">
+
+      <form
+        id="composer"
+        autocomplete="off"
+      >
 
         <div class="composer-box">
 
@@ -115,7 +177,8 @@
               type="button"
               id="clapButton"
               aria-label="Clap button"
-              title="Clap"
+              aria-pressed="false"
+              title="Enable double-clap activation"
             >👏</button>
 
             <button
@@ -126,37 +189,47 @@
             >↑</button>
 
           </div>
+
         </div>
 
       </form>
 
     </div>
+
   </div>
 
   <!-- SETTINGS -->
+
   <dialog id="settings">
 
     <h2>Settings</h2>
 
     <label>
-      <input type="checkbox" id="sirToggle">
+      <input
+        type="checkbox"
+        id="sirToggle"
+      >
       Address me as Sir
     </label>
 
-    <button type="button" id="clearChat">
-      Clear chat
-    </button>
+    <button
+      type="button"
+      id="clearChat"
+    >Clear chat</button>
 
     <p>
       JARVIS interface settings.
       Connected features depend on their individual setup.
     </p>
 
-    <button type="button" id="closeSettings">
-      Done
-    </button>
+    <button
+      type="button"
+      id="closeSettings"
+    >Done</button>
 
   </dialog>
+
+  <!-- APPLICATION JAVASCRIPT -->
 
   <script src="app.js?v=10"></script>
 
