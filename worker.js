@@ -1161,7 +1161,7 @@ if (body.action === 'save_conversation') {
           ).bind(
             crypto.randomUUID(),
             conversationId,
-            lastUserMessage.content
+            lastUserMessageText
           ),
 
           env.DB.prepare(
