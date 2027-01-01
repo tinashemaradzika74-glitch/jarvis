@@ -1091,7 +1091,7 @@ if (body.action === 'save_conversation') {
       max_completion_tokens: 2048
     };
 
-    if (model.includes('gpt-oss')) {
+    if (!hasImage && model.includes('gpt-oss')) {
       payload.reasoning_effort = 'low';
       payload.tools = [
         { type: 'browser_search' }
