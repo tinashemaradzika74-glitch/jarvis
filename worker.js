@@ -1078,7 +1078,9 @@ if (body.action === 'save_conversation') {
       (body.useSir ? 'Address the user as Sir.' : 'Do not address the user as Sir.') +
       '\n\n' + memoryContext;
 
-    const model = env.GROQ_MODEL || 'openai/gpt-oss-120b';
+    const model = hasImage
+  ? (env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b')
+  : (env.GROQ_MODEL || 'openai/gpt-oss-120b');
 
     const payload = {
       model,
