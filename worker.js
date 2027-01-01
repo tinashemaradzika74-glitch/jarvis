@@ -932,19 +932,82 @@ if (body.action === 'save_conversation') {
       return reply({ error: 'Groq key is missing.' }, 500);
     }
 
-    const messages = (
+   
+    const rawMessages = (
       Array.isArray(body?.messages) ? body.messages : []
-    )
-      .filter(m =>
-        m &&
-        ['user', 'assistant'].includes(m.role) &&
-        typeof m.content === 'string'
-      )
-      .slice(-12)
-      .map(m => ({
-        role: m.role,
-        content: m.content.slice(0, 4000)
-      }));
+    ).slice(-12);
+
+    let hasImage = false;
+
+    const messages = [];
+
+    for (const m of rawMessages) {
+      if (
+        !m ||
+        !['user', 'assistant'].includes(m.role)
+      ) {
+        continue;
+      }
+
+      // Normal text messages.
+      if (typeof m.content === 'string') {
+        messages.push({
+          role: m.role,
+          content: m.content.slice(0, 4000)
+        });
+
+        continue;
+      }
+
+      // Image messages are accepted only from the user.
+      if (m.role === 'user' && Array.isArray(m.content)) {
+        const textPart = m.content.find(
+          part => part?.type === 'text' &&
+            typeof part.text === 'string'
+        );
+
+        const imagePart = m.content.find(
+          part => part?.type === 'image_url'
+        );
+
+        const imageUrl = imagePart?.image_url?.url;
+
+        if (
+          !textPart ||
+          typeof imageUrl !== 'string' ||
+          !/^data:image\/(jpeg|png|webp);base64,/i.test(imageUrl) ||
+          imageUrl.length > 15000000
+        ) {
+          return reply({
+            error: 'Invalid image. Please choose a smaller image.'
+          }, 400);
+        }
+
+        if (hasImage) {
+          return reply({
+            error: 'Only one image per message is supported.'
+          }, 400);
+        }
+
+        hasImage = true;
+
+        messages.push({
+          role: 'user',
+          content: [
+            {
+              type: 'text',
+              text: textPart.text.slice(0, 4000)
+            },
+            {
+              type: 'image_url',
+              image_url: {
+                url: imageUrl
+              }
+            }
+          ]
+        });
+      }
+    }
 
     if (!messages.length) {
       return reply({ error: 'No message received.' }, 400);
@@ -959,6 +1022,15 @@ if (body.action === 'save_conversation') {
         error: 'No user message received.'
       }, 400);
     }
+
+    // Keep a text-only version for conversation storage.
+    const lastUserMessageText =
+      typeof lastUserMessage.content === 'string'
+        ? lastUserMessage.content
+        : lastUserMessage.content.find(
+            part => part.type === 'text'
+          )?.text || '[Image attached]';
+
 
     // ========================================
     // RETRIEVE LONG-TERM MEMORY
