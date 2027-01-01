@@ -20,14 +20,11 @@
   >
 
   <link rel="stylesheet" href="style.css">
-
 </head>
 
 <body>
 
   <div class="layout">
-
-    <!-- SIDEBAR -->
 
     <aside
       id="sidebar"
@@ -36,7 +33,6 @@
     >
 
       <div class="sidebar-header">
-
         <h2>JARVIS</h2>
 
         <button
@@ -44,7 +40,6 @@
           id="closeSidebar"
           aria-label="Close sidebar"
         >✕</button>
-
       </div>
 
       <button
@@ -54,14 +49,12 @@
       >＋ New chat</button>
 
       <div class="sidebar-search">
-
         <input
           type="search"
           id="historySearch"
           placeholder="Search conversations"
           aria-label="Search conversations"
         >
-
       </div>
 
       <p class="sidebar-heading">Your conversations</p>
@@ -71,30 +64,22 @@
         class="history-items"
         aria-live="polite"
       >
-
         <p class="history-empty">
           Your conversations will appear here.
         </p>
-
       </div>
 
       <div class="sidebar-bottom">
-
-        <button
-          type="button"
-          id="openSettings"
-        >⚙ Settings</button>
-
+        <button type="button" id="openSettings">
+          ⚙ Settings
+        </button>
       </div>
 
     </aside>
 
-    <!-- MAIN APPLICATION -->
-
     <div class="app">
 
       <header>
-
         <button
           type="button"
           id="sidebarToggle"
@@ -109,10 +94,7 @@
           role="status"
           aria-live="polite"
         >Connecting...</span>
-
       </header>
-
-      <!-- JARVIS CORE -->
 
       <section
         class="core"
@@ -122,12 +104,10 @@
       >
 
         <div class="orb" aria-hidden="true">
-
           <i></i>
           <i></i>
           <i></i>
           <b></b>
-
         </div>
 
         <p
@@ -138,16 +118,12 @@
 
       </section>
 
-      <!-- CHAT -->
-
       <main
         id="chat"
         aria-label="JARVIS conversation"
         aria-live="polite"
         aria-relevant="additions"
       ></main>
-
-      <!-- MESSAGE COMPOSER -->
 
       <form
         id="composer"
@@ -165,6 +141,20 @@
           >
 
           <div class="composer-actions">
+
+            <button
+              type="button"
+              id="galleryButton"
+              aria-label="Choose image from gallery"
+              title="Choose from gallery"
+            >▧</button>
+
+            <button
+              type="button"
+              id="cameraButton"
+              aria-label="Take a photo"
+              title="Take a photo"
+            >📷</button>
 
             <button
               type="button"
@@ -192,13 +182,30 @@
 
         </div>
 
+        <!-- Hidden image selectors -->
+
+        <input
+          type="file"
+          id="galleryInput"
+          accept="image/*"
+          hidden
+        >
+
+        <input
+          type="file"
+          id="cameraInput"
+          accept="image/*"
+          capture="environment"
+          hidden
+        >
+
+        <!-- Image preview will be added here by JavaScript -->
+
       </form>
 
     </div>
 
   </div>
-
-  <!-- SETTINGS -->
 
   <dialog id="settings">
 
@@ -228,8 +235,6 @@
     >Done</button>
 
   </dialog>
-
-  <!-- APPLICATION JAVASCRIPT -->
 
   <script src="app.js?v=10"></script>
 
