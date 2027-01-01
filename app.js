@@ -1177,9 +1177,35 @@ if (
 // GROQ AI BACKEND
 // ============================================
 
-async function getReply(text) {
+
+async function getReply(text, imageData = null) {
   if (!accessCode) {
     throw new Error('Access code missing. Refresh the page.');
+  }
+
+  const messages = conversation.map(message => ({
+    role: message.role,
+    content: message.content
+  }));
+
+  // Attach the image to the latest user message.
+  if (imageData && messages.length > 0) {
+    const lastMessage = messages[messages.length - 1];
+
+    if (lastMessage.role === 'user') {
+      lastMessage.content = [
+        {
+          type: 'text',
+          text: text || 'Please analyse this image.'
+        },
+        {
+          type: 'image_url',
+          image_url: {
+            url: imageData
+          }
+        }
+      ];
+    }
   }
 
   const response = await fetch(API_URL, {
@@ -1189,7 +1215,7 @@ async function getReply(text) {
       'Authorization': 'Bearer ' + accessCode
     },
     body: JSON.stringify({
-      messages: conversation,
+      messages,
       useSir: settings.useSir,
       conversationId: currentConversationId
     })
@@ -1229,6 +1255,7 @@ async function getReply(text) {
 
   return reply;
 }
+
 
 // ============================================
 // SEND MESSAGE
