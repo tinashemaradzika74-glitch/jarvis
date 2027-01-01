@@ -1143,8 +1143,8 @@ if (body.action === 'save_conversation') {
           ? body.conversationId
           : crypto.randomUUID();
 
-      const title = lastUserMessage.content.slice(0, 70) ||
-        'New conversation';
+      const title = lastUserMessageText.slice(0, 70) ||
+  'New conversation';
 
       try {
         await env.DB.batch([
