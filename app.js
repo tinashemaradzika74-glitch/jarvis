@@ -2018,7 +2018,7 @@ function setupControls() {
 
     $('openSettings')?.parentElement?.appendChild(historyButton);
   }
-
+  setupImageAttachments();
   setupGoogleButtons();
   updateClapButton();
 }
