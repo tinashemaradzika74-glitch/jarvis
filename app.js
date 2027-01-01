@@ -171,6 +171,146 @@ function addActionLink(label, url, messageElement) {
 }
 
 // ============================================
+// JARVIS IMAGE ATTACHMENTS
+// ============================================
+
+let selectedImage = null;
+
+function setupImageAttachments() {
+  const galleryButton = $('galleryButton');
+  const cameraButton = $('cameraButton');
+  const galleryInput = $('galleryInput');
+  const cameraInput = $('cameraInput');
+
+  galleryButton?.addEventListener('click', () => {
+    galleryInput?.click();
+  });
+
+  cameraButton?.addEventListener('click', () => {
+    cameraInput?.click();
+  });
+
+  galleryInput?.addEventListener('change', event => {
+    handleImageSelection(event);
+  });
+
+  cameraInput?.addEventListener('change', event => {
+    handleImageSelection(event);
+  });
+}
+
+async function handleImageSelection(event) {
+  const file = event.target.files?.[0];
+
+  if (!file) return;
+
+  if (!file.type.startsWith('image/')) {
+    addMessage('jarvis', 'Please select a valid image.');
+    event.target.value = '';
+    return;
+  }
+
+  try {
+    const imageData = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(new Error('Could not read image.'));
+
+      reader.readAsDataURL(file);
+    });
+
+    const image = new Image();
+
+    await new Promise((resolve, reject) => {
+      image.onload = resolve;
+      image.onerror = () => reject(new Error('Could not load image.'));
+      image.src = imageData;
+    });
+
+    const maxDimension = 1280;
+    const scale = Math.min(
+      1,
+      maxDimension / Math.max(image.width, image.height)
+    );
+
+    const canvas = document.createElement('canvas');
+
+    canvas.width = Math.round(image.width * scale);
+    canvas.height = Math.round(image.height * scale);
+
+    const context = canvas.getContext('2d');
+
+    if (!context) throw new Error('Image processing unavailable.');
+
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+    selectedImage = canvas.toDataURL('image/jpeg', 0.8);
+
+    showImagePreview(selectedImage);
+
+  } catch (error) {
+    addMessage('jarvis', 'I could not prepare that image.');
+    console.error(error);
+  }
+
+  event.target.value = '';
+}
+
+function showImagePreview(imageData) {
+  let preview = $('imagePreview');
+
+  if (!preview) {
+    preview = document.createElement('div');
+    preview.id = 'imagePreview';
+
+    preview.style.cssText = `
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px;
+      margin: 8px 0;
+      border: 1px solid rgba(0, 220, 255, 0.4);
+      border-radius: 12px;
+      background: rgba(0, 220, 255, 0.06);
+    `;
+
+    $('composer')?.appendChild(preview);
+  }
+
+  preview.innerHTML = '';
+
+  const thumbnail = document.createElement('img');
+  thumbnail.src = imageData;
+  thumbnail.alt = 'Image selected for JARVIS';
+  thumbnail.style.cssText = `
+    width: 65px;
+    height: 65px;
+    object-fit: cover;
+    border-radius: 8px;
+  `;
+
+  const label = document.createElement('span');
+  label.textContent = 'Image ready to send';
+  label.style.flex = '1';
+
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.textContent = '✕';
+  remove.setAttribute('aria-label', 'Remove image');
+
+  remove.addEventListener('click', clearSelectedImage);
+
+  preview.append(thumbnail, label, remove);
+}
+
+function clearSelectedImage() {
+  selectedImage = null;
+
+  $('imagePreview')?.remove();
+}
+
+// ============================================
 // SPEECH CONTROL
 // ============================================
 
