@@ -1269,56 +1269,77 @@ async function sendMessage() {
   if (!input || busy) return;
 
   const text = input.value.trim();
-  if (!text) return;
+  const imageToSend = selectedImage;
+
+  // Allow image-only messages.
+  if (!text && !imageToSend) return;
+
+  const messageText = text || 'Please analyse this image.';
 
   input.value = '';
   speechInterrupted = false;
 
-  addMessage('user', text);
-  remember('user', text);
+  // Keep the conversation history text-only.
+  const savedUserText = imageToSend
+    ? messageText + ' [Image attached]'
+    : messageText;
+
+  addMessage('user', savedUserText);
+  remember('user', savedUserText);
+
+  // Clear the selected image after capturing it.
+  if (imageToSend) {
+    clearSelectedImage();
+  }
 
   busy = true;
   setState('thinking');
 
   try {
-    const localReply = await handleLocalCommand(text);
-
     let reply;
     let action = null;
 
-    if (localReply !== null) {
-      if (typeof localReply === 'object' && localReply.reply) {
-        reply = localReply.reply;
-        action = localReply;
-      } else {
-        reply = localReply;
-      }
+    // Image requests go directly to the AI vision model.
+    if (imageToSend) {
+      reply = await getReply(messageText, imageToSend);
     } else {
-      reply = await getReply(text);
+      const localReply = await handleLocalCommand(text);
+
+      if (localReply !== null) {
+        if (typeof localReply === 'object' && localReply.reply) {
+          reply = localReply.reply;
+          action = localReply;
+        } else {
+          reply = localReply;
+        }
+      } else {
+        reply = await getReply(text);
+      }
     }
 
     remember('assistant', reply);
 
-// SAVE THE COMPLETE CONVERSATION
-try {
-  const saved = await apiRequest({
-    action: 'save_conversation',
-    conversationId: currentConversationId,
-    messages: conversation
-  });
+    // SAVE THE COMPLETE CONVERSATION
+    try {
+      const saved = await apiRequest({
+        action: 'save_conversation',
+        conversationId: currentConversationId,
+        messages: conversation
+      });
 
-  if (saved.conversationId) {
-    currentConversationId = saved.conversationId;
-    localStorage.setItem(
-      'jarvis-current-conversation',
-      currentConversationId
-    );
-  }
-} catch (error) {
-  console.error('Conversation saving error:', error);
-}
+      if (saved.conversationId) {
+        currentConversationId = saved.conversationId;
 
-const messageElement = addMessage('jarvis', reply);
+        localStorage.setItem(
+          'jarvis-current-conversation',
+          currentConversationId
+        );
+      }
+    } catch (error) {
+      console.error('Conversation saving error:', error);
+    }
+
+    const messageElement = addMessage('jarvis', reply);
 
     if (action?.url) {
       addActionLink('Open', action.url, messageElement);
@@ -1334,7 +1355,9 @@ const messageElement = addMessage('jarvis', reply);
 
         if (!number) return;
 
-        const approved = confirm('Open the iPhone call screen for ' + number + '?');
+        const approved = confirm(
+          'Open the iPhone call screen for ' + number + '?'
+        );
 
         if (approved) {
           window.location.href = 'tel:' + number;
@@ -1371,6 +1394,9 @@ const messageElement = addMessage('jarvis', reply);
   } finally {
     busy = false;
   }
+}
+
+
 }
 
 // ============================================
